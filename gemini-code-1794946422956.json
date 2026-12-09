@@ -1,0 +1,133 @@
+{
+  "registry_version": "0.1",
+  "engine": "Whacker Visualizer Studio",
+  "presets": [
+    {
+      "preset_id": "calabi_pulse_01",
+      "topology": "11D Calabi-Yau Manifold Projection",
+      "ast_root": {
+        "type": "MESH_DISPLACEMENT_NODE",
+        "geometry": "TORUS_KNOT_HYPER",
+        "params": { "p": 3, "q": 7, "subdivisions": 128 },
+        "modifiers": [
+          { "type": "AUDIO_REACTIVE_TRANSFORM", "source_bands": [0, 1, 2, 3], "target_uniform": "u_radial_extrusion", "gain": 2.45, "smoothing": 0.82 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "chromatic_aberration_radial", "uniforms": { "u_shift": 0.018, "u_hue_cycle": true } }
+        ]
+      }
+    },
+    {
+      "preset_id": "boombap_monolith_02",
+      "topology": "Brutalist Voxel Grid",
+      "ast_root": {
+        "type": "INSTANCED_VOXEL_MATRIX",
+        "grid_dimensions": [32, 1, 32],
+        "modifiers": [
+          { "type": "STEP_QUANTIZER_NODE", "source_bands": [1, 17], "target_uniform": "u_y_scale_snap", "threshold": 0.65, "decay_ms": 110 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "crt_scanline_amber", "uniforms": { "u_scanline_density": 480.0, "u_glow_intensity": 1.35 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "octonion_vortex_03",
+      "topology": "8D Octonion Hyper-Rotation Field",
+      "ast_root": {
+        "type": "PARTICLE_FIELD_NODE",
+        "particle_count": 65536,
+        "attractor": "LORENZ_OCTONION",
+        "modifiers": [
+          { "type": "ROTATION_MATRIX_DRIVER", "source_bands": [9, 10, 11, 12, 13, 14, 15], "target_uniform": "u_hyper_spin_rate", "gain": 1.75 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "bioluminescent_trail", "uniforms": { "u_fade_rate": 0.94, "u_palette": "CYBER_TEAL_GOLD" } }
+        ]
+      }
+    },
+    {
+      "preset_id": "tensegrity_web_04",
+      "topology": "Dynamic Geodesic Tensegrity Struts",
+      "ast_root": {
+        "type": "WIREFRAME_TENSION_NODE",
+        "icosahedron_detail": 4,
+        "modifiers": [
+          { "type": "VERTEX_JITTER_NODE", "source_bands": [23, 24, 25, 26, 27, 28, 29, 30, 31], "target_uniform": "u_strut_vibration", "gain": 0.42, "clamp_max": 1.2 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "laser_bloom_wire", "uniforms": { "u_line_thickness": 1.5, "u_bloom_radius": 0.85 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "ferrofluid_spike_05",
+      "topology": "Magnetic Ferrofluid Icosphere",
+      "ast_root": {
+        "type": "SDF_RAYMARCH_NODE",
+        "primitive": "SMOOTH_UNION_SPHERES",
+        "modifiers": [
+          { "type": "SIMPLEX_NOISE_DISPLACER", "source_bands": [0, 1, 2, 3, 4, 5, 6, 7], "target_uniform": "u_spike_amplitude", "frequency": 4.2, "gain": 3.1 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "obsidian_iridescent_pbr", "uniforms": { "u_metallic": 0.98, "u_roughness": 0.08 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "origami_tessellation_06",
+      "topology": "Miura-Ori Rigid Folding Plane",
+      "ast_root": {
+        "type": "PARAMETRIC_FOLD_MESH",
+        "pattern": "MIURA_ORI_GRID",
+        "cells": [24, 24],
+        "modifiers": [
+          { "type": "HINGE_ANGLE_DRIVER", "source_bands": [4, 5, 6, 7, 8, 9, 10, 11], "target_uniform": "u_fold_compression", "min_angle_deg": 15.0, "max_angle_deg": 85.0 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "cel_shaded_ink_edge", "uniforms": { "u_edge_threshold": 0.22, "u_paper_grain": 0.15 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "interferometry_ripple_07",
+      "topology": "Dual-Source Optical Wave Tank",
+      "ast_root": {
+        "type": "WAVE_EQUATION_SOLVER_NODE",
+        "emitters": 3,
+        "resolution": 512,
+        "modifiers": [
+          { "type": "PHASE_MODULATOR", "source_bands": [13, 14, 15, 16, 17, 18, 19, 20, 21], "target_uniform": "u_wave_frequency", "gain": 1.9 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "thin_film_interference", "uniforms": { "u_refractive_index": 1.48, "u_contrast": 1.4 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "maglev_tunnel_08",
+      "topology": "Infinite Helical Coil Accelerator",
+      "ast_root": {
+        "type": "SPLINE_EXTRUDE_TUNNEL",
+        "segments": 256,
+        "radial_sides": 16,
+        "modifiers": [
+          { "type": "VELOCITY_THROTTLE_NODE", "source_bands": "ALL_32_RMS", "target_uniform": "u_scroll_speed", "base_speed": 2.0, "burst_multiplier": 6.5 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "plasma_arc_conduit", "uniforms": { "u_arc_color": "#00F0FF", "u_core_whiteout": 0.75 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "mobius_ribbon_09",
+      "topology": "Triple-Twisted Möbius Strip",
+      "ast_root": {
+        "type": "NON_ORIENTABLE_SURFACE_NODE",
+        "twists": 3,
+        "width": 1.8,
+        "modifiers": [
+          { "type": "TORSION_TWIST_DRIVER", "source_bands": [7, 8, 9, 10, 11, 12, 13, 14], "target_uniform": "u_twist_offset", "smoothing": 0.9 },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "liquid_gold_anisotropic", "uniforms": { "u_anisotropy": 0.85, "u_env_exposure": 1.2 } }
+        ]
+      }
+    },
+    {
+      "preset_id": "quantum_lattice_10",
+      "topology": "3D Carbon-Nanotube Bravais Lattice",
+      "ast_root": {
+        "type": "CRYSTAL_LATTICE_GRAPH",
+        "unit_cell": "HEXAGONAL_PRISM",
+        "repeat": [8, 8, 8],
+        "modifiers": [
+          { "type": "DUAL_BAND_CROSS_MOD", "source_bands": [2, 27], "target_uniform": "u_node_bond_pulse", "gain": 2.1, "phase_invert_high": true },
+          { "type": "FRAGMENT_SHADER_PASS", "shader": "depth_of_field_bokeh_grid", "uniforms": { "u_focal_distance": 12.0, "u_aperture": 0.04 } }
+        ]
+      }
+    }
+  ]
+}

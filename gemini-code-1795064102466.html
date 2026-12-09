@@ -1,0 +1,41 @@
+<div class="ad-stage">
+  <div class="ad-card rollout-in">
+    <span class="eyebrow">NEW RELEASE</span>
+    <h2>Precision Motion Control</h2>
+    <p>Engineered for repeatable studio-grade camera moves.</p>
+  </div>
+</div>
+
+<style>
+  .ad-stage {
+    overflow: hidden;
+    padding: 2rem;
+    background: #0b0d12;
+    color: #f5f7fa;
+    font-family: system-ui, sans-serif;
+  }
+
+  .ad-card {
+    max-width: 540px;
+    padding: 2rem;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #161b26, #0f131a);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    will-change: transform, opacity;
+  }
+
+  .rollout-in {
+    animation: cinematicSlideRoll 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes cinematicSlideRoll {
+    0% {
+      opacity: 0;
+      transform: translate3d(-48px, 24px, 0) rotate(-2.5deg) scale(0.96);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    }
+  }
+</style>

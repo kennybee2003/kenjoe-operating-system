@@ -1,0 +1,21 @@
+[Unit]
+Description=KenJoe OS High-Performance Telemetry & Redis Ring-Buffer Daemon
+After=network.target redis-server.service
+Requires=redis-server.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/kenjoe/telemetry
+ExecStart=/opt/kenjoe/telemetry/kenjoe_telemetry
+Restart=on-failure
+RestartSec=5s
+
+# Security hardening and resource bounds
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kenjoe-telemetry
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

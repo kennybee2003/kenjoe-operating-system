@@ -1,0 +1,31 @@
+<!-- child.html -->
+<div id="content">
+  <p>Dynamic content goes here...</p>
+</div>
+
+<script>
+  const PARENT_ORIGIN = "https://parent.example.com";
+
+  function sendHeight() {
+    // Use Math.ceil to avoid subpixel clipping
+    const height = Math.ceil(document.documentElement.scrollHeight);
+    window.parent.postMessage(
+      { type: "IFRAME_RESIZE", height },
+      PARENT_ORIGIN
+    );
+  }
+
+  // Send initial height after load and fonts are ready
+  window.addEventListener("load", () => {
+    sendHeight();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(sendHeight);
+    }
+  });
+
+  // Watch for dynamic DOM/layout/image/accordion changes
+  const observer = new ResizeObserver(() => {
+    sendHeight();
+  });
+  observer.observe(document.documentElement);
+</script>

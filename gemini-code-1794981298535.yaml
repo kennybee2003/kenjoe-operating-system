@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  redis-store:
+    image: redis:7-alpine
+    container_name: kenjoe-redis-store
+    restart: always
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  telemetry-daemon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kenjoe-telemetry-daemon
+    restart: always
+    ports:
+      - "9001:9001"
+    depends_on:
+      redis-store:
+        condition: service_healthy
+    environment:
+      - REDIS_HOST=redis-store
+      - REDIS_PORT=6379
+    networks:
+      - kenjoe-net
+
+volumes:
+  redis_data:
+
+networks:
+  kenjoe-net:
+    driver: bridge

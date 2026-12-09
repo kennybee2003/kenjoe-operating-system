@@ -1,0 +1,31 @@
+<!-- parent.html -->
+<iframe
+  id="dynamic-frame"
+  src="https://child.example.com/child.html"
+  title="Auto-resizing Embedded Page"
+  style="width: 100%; height: 300px; border: 0; display: block;"
+></iframe>
+
+<script>
+  const ALLOWED_ORIGINS = new Set(["https://child.example.com"]);
+  const iframe = document.getElementById("dynamic-frame");
+
+  window.addEventListener("message", (event) => {
+    if (!ALLOWED_ORIGINS.has(event.origin)) return;
+
+    const data = event.data;
+    if (
+      !data ||
+      data.type !== "IFRAME_RESIZE" ||
+      typeof data.height !== "number" ||
+      !Number.isFinite(data.height) ||
+      data.height <= 0
+    ) {
+      return;
+    }
+
+    // Add a small buffer or clamp to sensible min/max bounds
+    const clampedHeight = Math.min(Math.max(Math.ceil(data.height), 150), 5000);
+    iframe.style.height = `${clampedHeight}px`;
+  });
+</script>

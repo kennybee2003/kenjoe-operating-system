@@ -1,0 +1,42 @@
+/* KenJoe OS HUD Styling & Glow Effects */
+.hud-container {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2rem 4rem;
+    font-family: 'Share Tech Mono', monospace;
+    color: #4da6ff;
+    background: radial-gradient(circle in center, rgba(0, 100, 255, 0.05) 0%, rgba(0, 10, 30, 0.6) 90%);
+    box-shadow: inset 0 0 50px rgba(0, 150, 255, 0.2);
+}
+
+.central-reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 180px;
+    height: 180px;
+    border: 2px dashed rgba(0, 162, 255, 0.4);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: reticlePulse 4s infinite linear;
+}
+
+.core-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #ff3333;
+    box-shadow: 0 0 10px #ff3333;
+    border-radius: 50%;
+}
+
+@keyframes reticlePulse {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}

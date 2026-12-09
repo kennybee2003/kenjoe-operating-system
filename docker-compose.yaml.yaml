@@ -1,0 +1,11 @@
+alertmanager:
+    image: prom/alertmanager:latest
+    container_name: kenjoe_alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+    networks:
+      - kenjoe_net

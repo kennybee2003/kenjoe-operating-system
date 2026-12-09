@@ -1,0 +1,37 @@
+<div id="kenjoe-hud-overlay">
+    <!-- Top Bar: System ID & Active Theme Indicator -->
+    <div class="hud-top-bar">
+        <div class="hud-panel">
+            <div class="system-title">CRUCIBLE OS // LAMBORGHINI TELEMETRY</div>
+        </div>
+        <div class="hud-panel">
+            <div class="telemetry-item">
+                <span class="label">Active Profile</span>
+                <div class="value" id="theme-status-display">CARBON STEALTH</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Bar: Live Telemetry & Mechanical Controls -->
+    <div class="hud-bottom-bar">
+        <div class="hud-panel telemetry-grid">
+            <div class="telemetry-item">
+                <div class="label">Door Status</div>
+                <div class="value" id="door-state-text">CLOSED</div>
+            </div>
+            <div class="telemetry-item">
+                <div class="label">Spring Force</div>
+                <div class="value" id="spring-force-text">0.00N</div>
+            </div>
+            <div class="telemetry-item">
+                <div class="label">Velocity</div>
+                <div class="value" id="velocity-text">0.0 km/h</div>
+            </div>
+        </div>
+
+        <div class="hud-panel" style="display: flex; gap: 15px;">
+            <button class="hud-button" id="hud-door-toggle">Toggle Doors</button>
+            <button class="hud-button" id="hud-theme-toggle">Switch Theme</button>
+        </div>
+    </div>
+</div>

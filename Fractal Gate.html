@@ -1,0 +1,555 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Fractal Gate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Layout: one wide viewport on top, readouts and controls in a wrapping card grid below.
+   Palette: violet-ink neutrals; per-style accents swap on .app[data-style]. */
+:root {
+  --bg: #f3f0fa;
+  --panel: #ffffff;
+  --panel-2: #ebe6f7;
+  --text: #1c1733;
+  --muted: #5a5377;
+  --line: #d6cfec;
+  --accent: #7c3aed;
+  --accent-ink: #ffffff;
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Orbitron', 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0918; --panel: #161127; --panel-2: #211a3a; --text: #ece8fa; --muted: #a79fc9;
+    --line: #2f2752; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0918; --panel: #161127; --panel-2: #211a3a; --text: #ece8fa; --muted: #a79fc9;
+  --line: #2f2752; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 20px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.app[data-style="neon"]     { --accent: #7c3aed; --font-display: 'Orbitron', 'Space Grotesk', system-ui, sans-serif; }
+.app[data-style="terminal"] { --accent: #15803d; --font-display: 'VT323', ui-monospace, Menlo, monospace; }
+.app[data-style="vapor"]    { --accent: #c026a3; --font-display: 'Orbitron', 'Space Grotesk', system-ui, sans-serif; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; }
+.brand { margin: 0; font-family: var(--font-display); font-size: 28px; letter-spacing: .06em; text-transform: uppercase; }
+.app[data-style="terminal"] .brand { font-size: 36px; letter-spacing: .04em; }
+.sub { margin: 0; color: var(--muted); max-width: 62ch; text-wrap: balance; }
+
+.stage {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 74vh; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: #0b0716; cursor: crosshair; touch-action: none;
+  user-select: none; -webkit-user-select: none;
+}
+.layer { position: absolute; inset: 0; transition: transform .38s ease, filter .38s ease; }
+.layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#fractal { image-rendering: pixelated; }
+.stage.warp .layer { transform: scale(1.45) rotate(3deg); filter: hue-rotate(150deg) saturate(2.2) brightness(1.5); }
+.flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .38s ease;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%); }
+.stage.warp .flash { opacity: .85; }
+
+/* screen patterns */
+.ov { position: absolute; inset: 0; pointer-events: none; opacity: var(--ov, .5); }
+.ov-scan { background: repeating-linear-gradient(to bottom, rgba(0,0,0,.55) 0 1px, transparent 1px 3px); }
+.ov-half { background: radial-gradient(circle at center, rgba(0,0,0,.7) 0 1.2px, transparent 1.9px) 0 0 / 6px 6px; mix-blend-mode: multiply; }
+.ov-moire { mix-blend-mode: overlay;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.8) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(3.5deg, rgba(0,0,0,.8) 0 1px, transparent 1px 5px); }
+.ov-vig { background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.85) 100%); }
+
+.badge { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 13px;
+  background: rgba(10,6,24,.72); color: #f2edff; border: 1px solid rgba(255,255,255,.22); font-family: var(--font-mono); }
+.zoombtns { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.zoombtns button { width: 40px; height: 40px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28);
+  background: rgba(10,6,24,.72); color: #f2edff; font-size: 20px; cursor: pointer; }
+.zoombtns button:hover { background: rgba(60,30,120,.85); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; }
+.card h2 { margin: 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.dest-place { font-family: var(--font-display); font-size: 22px; line-height: 1.2; margin: 0; text-wrap: balance; }
+.dest-realm { margin: 0; color: var(--accent); font-weight: 600; }
+.mono { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+dl.kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.status { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border-left: 4px solid var(--ok); }
+.status.warn { border-left-color: var(--warn); }
+.status.bad { border-left-color: var(--bad); }
+.log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.log li { font-size: 13px; padding: 6px 8px; background: var(--panel-2); border-radius: 8px; overflow-wrap: anywhere; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2);
+  color: var(--text); font: inherit; cursor: pointer; }
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, input:focus-visible, .zoombtns button:focus-visible, .chip:has(input:focus-visible) {
+  outline: 3px solid var(--accent); outline-offset: 2px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { display: flex; justify-content: space-between; gap: 10px; }
+.field output { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel-2); cursor: pointer; }
+.chip input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.chip:has(input:checked) { border-color: var(--accent); }
+@media (max-width: 640px) {
+  .stage { aspect-ratio: 4 / 3; }
+  .brand { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer, .flash { transition: none; }
+}
+</style>
+
+<main class="app" id="app" data-style="neon">
+  <header class="top">
+    <h1 class="brand">Fractal Gate</h1>
+    <p class="sub">Pick a universe on the Mandelbrot map, then explore its world and click to teleport. Each universe and place is a stable address built from the coordinates you choose.</p>
+  </header>
+
+  <div class="stage" id="stage" aria-label="Fractal viewport. Click to choose a universe or teleport. Drag to pan. Scroll to zoom.">
+    <div class="layer" id="layer">
+      <canvas id="fractal"></canvas>
+      <canvas id="arrows"></canvas>
+    </div>
+    <div class="ov ov-half" id="ov-half" hidden></div>
+    <div class="ov ov-moire" id="ov-moire" hidden></div>
+    <div class="ov ov-scan" id="ov-scan"></div>
+    <div class="ov ov-vig" id="ov-vig"></div>
+    <div class="flash"></div>
+    <div class="badge" id="badge">Universe map</div>
+    <div class="zoombtns">
+      <button type="button" id="zin" aria-label="Zoom in">+</button>
+      <button type="button" id="zout" aria-label="Zoom out">&minus;</button>
+      <button type="button" id="reset" aria-label="Reset view">&#8634;</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-live="polite">
+      <h2>Destination</h2>
+      <p class="dest-realm" id="d-realm">No jump yet</p>
+      <p class="dest-place" id="d-place">Choose a universe, then click its world</p>
+      <p class="mono muted" id="d-coord">4D address: waiting</p>
+      <p class="mono muted" id="d-code">code: ........</p>
+      <h2>Recent jumps</h2>
+      <ul class="log" id="log-list"><li class="muted">Nothing yet.</li></ul>
+    </section>
+
+    <section class="card">
+      <h2>Accuracy</h2>
+      <dl class="kv">
+        <dt>Universe c</dt><dd id="r-c">-</dd>
+        <dt>Zoom</dt><dd id="r-zoom">-</dd>
+        <dt>Click step</dt><dd id="r-click">-</dd>
+        <dt>Sample spacing</dt><dd id="r-pixel">-</dd>
+        <dt>Float64 floor</dt><dd id="r-floor">-</dd>
+        <dt>Headroom</dt><dd id="r-head">-</dd>
+        <dt>Digits a click resolves</dt><dd id="r-digits">-</dd>
+        <dt>Still undecided</dt><dd id="r-und">-</dd>
+        <dt>Render time</dt><dd id="r-ms">-</dd>
+      </dl>
+      <p class="status" id="r-status">Rendering.</p>
+      <p class="small muted" id="r-note"></p>
+    </section>
+
+    <section class="card">
+      <h2>Controls</h2>
+      <div class="row" role="group" aria-label="Mode">
+        <button type="button" class="btn" id="mode-mandel" aria-pressed="true">Universe map</button>
+        <button type="button" class="btn" id="mode-julia" aria-pressed="false">Explore world</button>
+      </div>
+      <div class="row" role="group" aria-label="Front-end style">
+        <button type="button" class="btn" data-style-btn="neon" aria-pressed="true">Neon</button>
+        <button type="button" class="btn" data-style-btn="terminal" aria-pressed="false">Terminal</button>
+        <button type="button" class="btn" data-style-btn="vapor" aria-pressed="false">Vapor</button>
+      </div>
+      <div class="field">
+        <label for="rng-res">Sample block size <output id="out-res" for="rng-res">4 px</output></label>
+        <input type="range" id="rng-res" min="1" max="16" step="1" value="4">
+      </div>
+      <div class="field">
+        <label for="rng-iter">Iterations <output id="out-iter" for="rng-iter">200</output></label>
+        <input type="range" id="rng-iter" min="50" max="800" step="10" value="200">
+      </div>
+      <div class="field">
+        <label for="rng-digits">Address digits <output id="out-digits" for="rng-digits">2</output></label>
+        <input type="range" id="rng-digits" min="1" max="12" step="1" value="2">
+      </div>
+      <div class="field">
+        <label for="rng-int">Overlay strength <output id="out-int" for="rng-int">50%</output></label>
+        <input type="range" id="rng-int" min="0" max="100" step="5" value="50">
+      </div>
+      <div class="row">
+        <label class="chip" for="chk-arrows"><input type="checkbox" id="chk-arrows" checked>Arrows</label>
+        <label class="chip" for="chk-scan"><input type="checkbox" id="chk-scan" checked>Scanlines</label>
+        <label class="chip" for="chk-half"><input type="checkbox" id="chk-half">Halftone</label>
+        <label class="chip" for="chk-moire"><input type="checkbox" id="chk-moire">Moir&eacute;</label>
+        <label class="chip" for="chk-vig"><input type="checkbox" id="chk-vig" checked>Vignette</label>
+        <label class="chip" for="chk-anim"><input type="checkbox" id="chk-anim" checked>Colour cycle</label>
+      </div>
+      <p class="small muted">Arrows point toward the pull of the set, up the escape-time slope. Destinations are demo addresses and are not linked to the matrix API yet.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const stage = $('#stage'), layer = $('#layer'), cv = $('#fractal'), ov = $('#arrows');
+  const cctx = cv.getContext('2d'), octx = ov.getContext('2d');
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const PAL = {
+    neon:     { a: [.5, .5, .5],   b: [.5, .5, .5],   c: [1, 1, 1],     d: [0, .33, .67] },
+    terminal: { a: [.05, .45, .12], b: [.05, .45, .12], c: [1, 1, 1],     d: [0, 0, 0] },
+    vapor:    { a: [.5, .5, .5],   b: [.5, .5, .5],   c: [1, .7, .4],   d: [0, .15, .2] }
+  };
+  const REALMS = [
+    { n: 'Emberwood', g: 'medieval fantasy' }, { n: 'Aetherholm', g: 'arcane city' },
+    { n: 'Glasswind', g: 'crystal steppe' },   { n: 'Hollow Spiral', g: 'folded space' }
+  ];
+  const PRE = ['Glimmer', 'Hollow', 'Vesper', 'Ember', 'Prism', 'Tide', 'Cinder', 'Lumen'];
+  const SUF = ['Gate', 'Spire', 'Reach', 'Market', 'Vault', 'Grove', 'Atrium', 'Ford'];
+
+  const S = {
+    mode: 'mandel',
+    views: { mandel: { cx: -0.5, cy: 0, span: 3.2 }, julia: { cx: 0, cy: 0, span: 3.2 } },
+    cx: -0.5, cy: 0, span: 3.2,
+    c: { x: -0.745, y: 0.113 }, hasC: false,
+    res: 4, iter: 200, digits: 2, hue: 0, style: 'neon', intensity: 0.5,
+    arrows: true, anim: !reduceMotion,
+    target: null, busy: false,
+    cw: 1, ch: 1, W: 8, H: 8, dpr: 1, field: null, img: null, undecided: 0, ms: 0
+  };
+
+  function saveView() { S.views[S.mode] = { cx: S.cx, cy: S.cy, span: S.span }; }
+  function loadView() { const v = S.views[S.mode]; S.cx = v.cx; S.cy = v.cy; S.span = v.span; }
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    S.cw = Math.max(1, Math.round(r.width)); S.ch = Math.max(1, Math.round(r.height));
+    S.dpr = Math.min(2, window.devicePixelRatio || 1);
+    ov.width = Math.round(S.cw * S.dpr); ov.height = Math.round(S.ch * S.dpr);
+    S.W = Math.max(8, Math.ceil(S.cw / S.res)); S.H = Math.max(8, Math.ceil(S.ch / S.res));
+    cv.width = S.W; cv.height = S.H;
+    S.img = cctx.createImageData(S.W, S.H);
+    S.field = new Float32Array(S.W * S.H);
+  }
+
+  function toComplex(sx, sy) {
+    const asp = S.ch / S.cw;
+    return { x: S.cx - S.span / 2 + (sx / S.cw) * S.span, y: S.cy + (S.span * asp) / 2 - (sy / S.ch) * S.span * asp };
+  }
+  function toScreen(z) {
+    const asp = S.ch / S.cw;
+    return { x: ((z.x - (S.cx - S.span / 2)) / S.span) * S.cw, y: (((S.cy + (S.span * asp) / 2) - z.y) / (S.span * asp)) * S.ch };
+  }
+
+  function compute() {
+    const W = S.W, H = S.H, iter = S.iter, f = S.field;
+    const asp = S.ch / S.cw, dx = S.span / W, dy = (S.span * asp) / H;
+    const x0 = S.cx - S.span / 2, y0 = S.cy + (S.span * asp) / 2;
+    const julia = S.mode === 'julia';
+    const jx = S.c.x, jy = S.c.y;
+    let und = 0;
+    for (let j = 0; j < H; j++) {
+      const py = y0 - (j + 0.5) * dy;
+      for (let i = 0; i < W; i++) {
+        const px = x0 + (i + 0.5) * dx;
+        let zr, zi, cr, ci;
+        if (julia) { zr = px; zi = py; cr = jx; ci = jy; }
+        else {
+          zr = 0; zi = 0; cr = px; ci = py;
+          const q = (cr - 0.25) * (cr - 0.25) + ci * ci;
+          if (q * (q + (cr - 0.25)) < 0.25 * ci * ci || (cr + 1) * (cr + 1) + ci * ci < 0.0625) { f[j * W + i] = -1; und++; continue; }
+        }
+        let n = 0, r2 = zr * zr + zi * zi;
+        while (r2 <= 256 && n < iter) { const t = zr * zr - zi * zi + cr; zi = 2 * zr * zi + ci; zr = t; r2 = zr * zr + zi * zi; n++; }
+        if (n >= iter) { f[j * W + i] = -1; und++; }
+        else { const v = n + 1 - Math.log2(0.5 * Math.log(r2)); f[j * W + i] = v < 0 ? 0 : v; }
+      }
+    }
+    S.undecided = und / (W * H);
+  }
+
+  function colorize() {
+    const P = PAL[S.style], d = S.img.data, f = S.field, t0 = S.hue, TAU = 6.283185307;
+    for (let k = 0, p = 0; k < f.length; k++, p += 4) {
+      const v = f[k];
+      if (v < 0) { d[p] = 6; d[p + 1] = 4; d[p + 2] = 14; d[p + 3] = 255; continue; }
+      const t = v * 0.04 + t0;
+      d[p] = 255 * (P.a[0] + P.b[0] * Math.cos(TAU * (P.c[0] * t + P.d[0])));
+      d[p + 1] = 255 * (P.a[1] + P.b[1] * Math.cos(TAU * (P.c[1] * t + P.d[1])));
+      d[p + 2] = 255 * (P.a[2] + P.b[2] * Math.cos(TAU * (P.c[2] * t + P.d[2])));
+      d[p + 3] = 255;
+    }
+    cctx.putImageData(S.img, 0, 0);
+  }
+
+  function sample(bx, by) {
+    bx = Math.min(S.W - 1, Math.max(0, bx)); by = Math.min(S.H - 1, Math.max(0, by));
+    const v = S.field[by * S.W + bx];
+    return v < 0 ? S.iter : v;
+  }
+  function arrow(x, y, a, L, al) {
+    const ca = Math.cos(a), sa = Math.sin(a), h = 5;
+    const x1 = x - ca * L / 2, y1 = y - sa * L / 2, x2 = x + ca * L / 2, y2 = y + sa * L / 2;
+    const path = () => {
+      octx.beginPath(); octx.moveTo(x1, y1); octx.lineTo(x2, y2);
+      octx.moveTo(x2 - ca * h - sa * h * 0.6, y2 - sa * h + ca * h * 0.6); octx.lineTo(x2, y2);
+      octx.lineTo(x2 - ca * h + sa * h * 0.6, y2 - sa * h - ca * h * 0.6);
+    };
+    octx.lineCap = 'round'; octx.lineJoin = 'round';
+    path(); octx.strokeStyle = 'rgba(0,0,0,' + (0.55 * al).toFixed(3) + ')'; octx.lineWidth = 3.6; octx.stroke();
+    path(); octx.strokeStyle = 'rgba(255,255,255,' + al.toFixed(3) + ')'; octx.lineWidth = 1.6; octx.stroke();
+  }
+  function drawArrows() {
+    const step = Math.max(34, Math.round(Math.min(S.cw, S.ch) / 8));
+    const sx = S.W / S.cw, sy = S.H / S.ch, k = 3, cells = [];
+    let maxm = 1e-9;
+    for (let y = step / 2; y < S.ch; y += step) {
+      for (let x = step / 2; x < S.cw; x += step) {
+        const bx = Math.round(x * sx), by = Math.round(y * sy);
+        const gx = sample(bx + k, by) - sample(bx - k, by), gy = sample(bx, by + k) - sample(bx, by - k);
+        const m = Math.hypot(gx, gy);
+        cells.push([x, y, gx, gy, m]); if (m > maxm) maxm = m;
+      }
+    }
+    const lm = Math.log1p(maxm);
+    for (const c of cells) {
+      if (c[4] < 1e-9) continue;
+      const w = Math.log1p(c[4]) / lm;
+      arrow(c[0], c[1], Math.atan2(c[3], c[2]), 9 + 11 * w, 0.4 + 0.6 * w);
+    }
+  }
+  function drawMarker() {
+    const z = S.mode === 'julia' ? S.target : (S.hasC ? S.c : null);
+    if (!z) return;
+    const p = toScreen(z);
+    if (p.x < -20 || p.y < -20 || p.x > S.cw + 20 || p.y > S.ch + 20) return;
+    octx.lineWidth = 3.4; octx.strokeStyle = 'rgba(0,0,0,.7)';
+    octx.beginPath(); octx.arc(p.x, p.y, 9, 0, 6.2832); octx.moveTo(p.x - 16, p.y); octx.lineTo(p.x - 5, p.y);
+    octx.moveTo(p.x + 5, p.y); octx.lineTo(p.x + 16, p.y); octx.moveTo(p.x, p.y - 16); octx.lineTo(p.x, p.y - 5);
+    octx.moveTo(p.x, p.y + 5); octx.lineTo(p.x, p.y + 16); octx.stroke();
+    octx.lineWidth = 1.6; octx.strokeStyle = '#fff'; octx.stroke();
+  }
+  function drawOverlay() {
+    octx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    octx.clearRect(0, 0, S.cw, S.ch);
+    if (S.arrows) drawArrows();
+    drawMarker();
+  }
+
+  const ex = (v) => v === 0 ? '0' : v.toExponential(2);
+  function update() {
+    const pixel = S.span / S.W, click = S.span / S.cw;
+    const mag = Math.max(Math.abs(S.cx), Math.abs(S.cy)) + S.span / 2;
+    const ulp = Math.max(mag, 1e-300) * 2.22e-16;
+    const head = pixel / ulp;
+    const trusted = Math.max(0, Math.min(15, Math.floor(-Math.log10(click))));
+    let msg, cls = '';
+    if (head > 1e3) msg = 'Comfortable: neighbouring samples are different numbers.';
+    else if (head > 8) { msg = 'Near the float64 limit: blocks will appear soon.'; cls = 'warn'; }
+    else { msg = 'At the limit: samples collapse into blocks. Going deeper needs arbitrary precision.'; cls = 'bad'; }
+    $('#r-c').textContent = S.hasC ? '(' + S.c.x.toFixed(5) + ', ' + S.c.y.toFixed(5) + ')' : 'not chosen';
+    $('#r-zoom').textContent = (3.2 / S.span).toPrecision(3) + '×';
+    $('#r-click').textContent = ex(click);
+    $('#r-pixel').textContent = ex(pixel);
+    $('#r-floor').textContent = ex(ulp);
+    $('#r-head').textContent = head >= 10 ? Math.round(head).toExponential(1) + '×' : head.toFixed(1) + '×';
+    $('#r-digits').textContent = trusted + ' decimals';
+    $('#r-und').textContent = (S.undecided * 100).toFixed(1) + '%';
+    $('#r-ms').textContent = S.ms.toFixed(0) + ' ms';
+    const st = $('#r-status'); st.textContent = msg; st.className = 'status ' + cls;
+    $('#r-note').textContent = S.digits > trusted
+      ? 'Your address uses ' + S.digits + ' digits but a click at this zoom only pins down ' + trusted + '. Zoom in or lower the digits so every jump lands on its own cell.'
+      : 'Address digits (' + S.digits + ') are within what a click can resolve at this zoom.';
+  }
+
+  function renderNow() {
+    const t = performance.now();
+    compute(); colorize(); drawOverlay();
+    S.ms = performance.now() - t;
+    update();
+  }
+  let pending = false;
+  function requestRender() {
+    if (pending) return; pending = true;
+    requestAnimationFrame(() => { pending = false; renderNow(); });
+  }
+  function rebuild() { resize(); requestRender(); }
+
+  /* addresses */
+  function fnv(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function addressFor(z) {
+    const d = S.digits;
+    const u = fnv('u:' + S.c.x.toFixed(d) + ',' + S.c.y.toFixed(d));
+    const realm = REALMS[u % REALMS.length];
+    const p = fnv('p:' + u + ':' + z.x.toFixed(d) + ',' + z.y.toFixed(d));
+    return { realm, place: PRE[p % PRE.length] + ' ' + SUF[(p >>> 4) % SUF.length], code: p.toString(16).padStart(8, '0') };
+  }
+  function showDest(a, z) {
+    $('#d-realm').textContent = a.realm.n + ' · ' + a.realm.g;
+    $('#d-place').textContent = a.place;
+    $('#d-coord').textContent = '4D address: z(' + z.x.toFixed(S.digits) + ', ' + z.y.toFixed(S.digits) + ') c(' + S.c.x.toFixed(S.digits) + ', ' + S.c.y.toFixed(S.digits) + ')';
+    $('#d-code').textContent = 'code: ' + a.code;
+  }
+  const jumps = [];
+  function pushLog(a) {
+    jumps.unshift(a.place + ' in ' + a.realm.n + ' (' + a.code + ')');
+    jumps.length = Math.min(jumps.length, 5);
+    const ul = $('#log-list'); ul.textContent = '';
+    for (const j of jumps) { const li = document.createElement('li'); li.textContent = j; ul.appendChild(li); }
+  }
+  function jump(z) {
+    if (S.busy) return;
+    S.busy = true;
+    const a = addressFor(z);
+    S.target = z; showDest(a, z); pushLog(a);
+    const finish = () => {
+      S.cx = z.x; S.cy = z.y; S.span = Math.max(S.span * 0.4, 1e-15);
+      saveView(); rebuild();
+      stage.classList.remove('warp'); S.busy = false;
+    };
+    if (reduceMotion) { finish(); return; }
+    stage.classList.add('warp'); setTimeout(finish, 400);
+  }
+
+  function setMode(m) {
+    if (m === S.mode) return;
+    saveView(); S.mode = m; loadView(); S.target = null;
+    $('#mode-mandel').setAttribute('aria-pressed', String(m === 'mandel'));
+    $('#mode-julia').setAttribute('aria-pressed', String(m === 'julia'));
+    $('#badge').textContent = m === 'mandel' ? 'Universe map' : 'World of c = (' + S.c.x.toFixed(3) + ', ' + S.c.y.toFixed(3) + ')';
+    requestRender();
+  }
+  function clickAt(sx, sy) {
+    if (S.busy) return;
+    const z = toComplex(sx, sy);
+    if (S.mode === 'mandel') {
+      S.c = z; S.hasC = true; S.views.julia = { cx: 0, cy: 0, span: 3.2 };
+      setMode('julia');
+    } else jump(z);
+  }
+  function zoomBy(f, sx, sy) {
+    if (sx === undefined) { sx = S.cw / 2; sy = S.ch / 2; }
+    const z = toComplex(sx, sy);
+    S.span = Math.min(8, Math.max(1e-15, S.span * f));
+    const z2 = toComplex(sx, sy);
+    S.cx += z.x - z2.x; S.cy += z.y - z2.y;
+    saveView(); requestRender();
+  }
+
+  /* pointer: click, drag to pan, wheel to zoom */
+  let drag = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.zoombtns')) return;
+    drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; layer.style.transition = 'none'; }
+    if (drag.moved) layer.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  });
+  function endDrag(e, cancelled) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const r = stage.getBoundingClientRect();
+    if (d.moved) {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y, asp = S.ch / S.cw;
+      S.cx -= (dx / S.cw) * S.span; S.cy += (dy / S.ch) * S.span * asp;
+      saveView(); renderNow();
+      layer.style.transform = ''; void layer.offsetWidth; layer.style.transition = '';
+    } else if (!cancelled) clickAt(e.clientX - r.left, e.clientY - r.top);
+  }
+  stage.addEventListener('pointerup', (e) => endDrag(e, false));
+  stage.addEventListener('pointercancel', (e) => endDrag(e, true));
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    zoomBy(Math.exp(e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  /* controls */
+  $('#zin').addEventListener('click', () => zoomBy(0.5));
+  $('#zout').addEventListener('click', () => zoomBy(2));
+  $('#reset').addEventListener('click', () => {
+    S.views[S.mode] = S.mode === 'mandel' ? { cx: -0.5, cy: 0, span: 3.2 } : { cx: 0, cy: 0, span: 3.2 };
+    loadView(); requestRender();
+  });
+  $('#mode-mandel').addEventListener('click', () => setMode('mandel'));
+  $('#mode-julia').addEventListener('click', () => setMode('julia'));
+  document.querySelectorAll('[data-style-btn]').forEach((b) => b.addEventListener('click', () => {
+    S.style = b.dataset.styleBtn; $('#app').dataset.style = S.style;
+    document.querySelectorAll('[data-style-btn]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    colorize();
+  }));
+  function bindRange(id, outId, fmt, apply) {
+    const el = $(id), out = $(outId);
+    el.addEventListener('input', () => { const v = Number(el.value); out.textContent = fmt(v); apply(v); });
+  }
+  bindRange('#rng-res', '#out-res', (v) => v + ' px', (v) => { S.res = v; rebuild(); });
+  bindRange('#rng-iter', '#out-iter', (v) => String(v), (v) => { S.iter = v; requestRender(); });
+  bindRange('#rng-digits', '#out-digits', (v) => String(v), (v) => { S.digits = v; update(); });
+  bindRange('#rng-int', '#out-int', (v) => v + '%', (v) => { S.intensity = v / 100; stage.style.setProperty('--ov', String(S.intensity)); });
+  function bindChk(id, fn) { const el = $(id); el.addEventListener('change', () => fn(el.checked)); }
+  bindChk('#chk-arrows', (c) => { S.arrows = c; drawOverlay(); });
+  bindChk('#chk-scan', (c) => { $('#ov-scan').hidden = !c; });
+  bindChk('#chk-half', (c) => { $('#ov-half').hidden = !c; });
+  bindChk('#chk-moire', (c) => { $('#ov-moire').hidden = !c; });
+  bindChk('#chk-vig', (c) => { $('#ov-vig').hidden = !c; });
+  bindChk('#chk-anim', (c) => { S.anim = c; });
+  if (reduceMotion) $('#chk-anim').checked = false;
+
+  /* colour cycling: recolour only, no recompute */
+  let last = 0;
+  function tick(now) {
+    if (S.anim && !drag && !S.busy && now - last > 40) { last = now; S.hue += 0.003; colorize(); }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  if (typeof ResizeObserver === 'function') {
+    let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(rebuild, 80); }).observe(stage);
+  } else window.addEventListener('resize', rebuild);
+
+  stage.style.setProperty('--ov', String(S.intensity));
+  rebuild();
+})();
+</script>
+
+</body></html>

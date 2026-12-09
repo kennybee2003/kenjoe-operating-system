@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    container_name: kenjoe_redis
+    ports:
+      - "6379:6379"
+    restart: always
+    networks:
+      - kenjoe_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: kenjoe_fastapi_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: always
+    networks:
+      - kenjoe_net
+
+  telemetry_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: kenjoe_telemetry_worker
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: always
+    networks:
+      - kenjoe_net
+
+networks:
+  kenjoe_net:
+    driver: bridge
