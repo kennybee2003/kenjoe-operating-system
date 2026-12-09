@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>kenjoe_os // BOOT_SEQ_01 → MULTIVERSE_3D_HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       NORMALIZED DESIGN TOKENS — kenjoe_os (BY:JOE SOLARESCASTANEDAJR)
+       ========================================================================== */
+    :root {
+      --kj-backdrop: #05070B;
+      --kj-cyan: #00E5FF;
+      --kj-magenta: #FF1493;
+      --kj-gold: #FFD700;
+      --kj-carbon-bg: rgba(11, 15, 24, 0.66);
+      --kj-carbon-border: rgba(0, 229, 255, 0.24);
+      --kj-ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --kj-transition-ms: 650ms;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--kj-backdrop);
+      color: #E6F1FF;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Full-bleed WebGL Stage with Zero Scrollbars */
+    #gl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    #gl-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    /* Crystal Carbon Translucent Glass Material */
+    .crystal-carbon {
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.01) 100%),
+        radial-gradient(circle at top left, rgba(0, 229, 255, 0.08), transparent 65%),
+        var(--kj-carbon-bg);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border: 1px solid var(--kj-carbon-border);
+      box-shadow:
+        0 12px 36px rgba(0, 0, 0, 0.68),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      transition:
+        border-color var(--kj-transition-ms) var(--kj-ease),
+        transform var(--kj-transition-ms) var(--kj-ease),
+        opacity var(--kj-transition-ms) var(--kj-ease);
+    }
+
+    .crystal-carbon:hover {
+      border-color: rgba(0, 229, 255, 0.48);
+    }
+
+    /* Subtle Scanline & Vignette Frame (Non-interactive) */
+    .hud-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        radial-gradient(circle at center, transparent 52%, rgba(5, 7, 11, 0.80) 100%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 229, 255, 0.015) 0px,
+          rgba(0, 229, 255, 0.015) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+    }
+
+    /* Phase 1 Boot Overlay */
+    #boot-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      pointer-events: none;
+      transition: opacity 750ms var(--kj-ease), transform 750ms var(--kj-ease);
+    }
+
+    #boot-overlay.boot-hidden {
+      opacity: 0;
+      transform: scale(1.04);
+      visibility: hidden;
+    }
+
+    /* Phase 2 Spatial HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(0.6rem, 1.5vw, 1.2rem);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition:
+        opacity 800ms var(--kj-ease),
+        transform 800ms var(--kj-ease);
+    }
+
+    #hud-layer.hud-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* Custom Range Slider Styling */
+    input[type="range"].kj-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].kj-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--kj-cyan);
+      border: 2px solid #05070B;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.85);
+      cursor: pointer;
+    }
+
+    input[type="range"].kj-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--kj-cyan);
+      border: 2px solid #05070B;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.85);
+      cursor: pointer;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 10px rgba(0, 229, 255, 0.35); }
+      50% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.78); }
+    }
+
+    .fervor-pulse {
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+
+    /* Compact custom scrollbar inside inspector if needed on tiny viewports */
+    .slim-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .slim-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 229, 255, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- WebGL 3D Viewport -->
+  <div id="gl-container"></div>
+  <div class="hud-vignette"></div>
+
+  <!-- Hidden File Input for Live Audio Playback -->
+  <input type="file" id="audio-file-input" accept="audio/*" class="hidden" />
+
+  <!-- ======================================================================
+       PHASE 1: BOOT_SEQ_01 (Xyrillic Telemetry Morph → Operator Verification)
+       ====================================================================== -->
+  <section id="boot-overlay" aria-label="kenjoe_os Boot Sequence">
+    <div class="crystal-carbon hud-interactive w-full max-w-xl p-5 sm:p-7 text-center relative overflow-hidden">
+      <!-- Top Micro Header + Skip Boot Trigger -->
+      <div class="flex items-center justify-between gap-2 text-[11px] font-mono-tech tracking-widest uppercase mb-4 text-cyan-300/80">
+        <span id="boot-module-tag">MODULE // BOOT_SEQ_01</span>
+        <div class="flex items-center gap-2.5">
+          <span id="boot-roll-readout" class="text-amber-300">ROLL: +12.0°</span>
+          <button id="btn-skip-boot"
+                  class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#00E5FF]/20 border border-cyan-400/40 text-[#00E5FF] font-semibold tracking-wider text-[10px] transition active:scale-95 cursor-pointer">
+            SKIP BOOT ⏭
+          </button>
+        </div>
+      </div>
+
+      <!-- Xyrillic Morphing Title -->
+      <div class="mb-2">
+        <div id="boot-title" class="font-mono-tech text-xl sm:text-3xl font-bold tracking-wider text-white drop-shadow-[0_0_12px_rgba(0,229,255,0.55)]">
+          КЭНДЖО_ОС // ИНИЦИАЛИЗАЦИЯ
+        </div>
+        <div id="boot-subtitle" class="font-mono-tech text-xs sm:text-sm tracking-[0.2em] uppercase mt-1.5 text-[#FF1493]">
+          BY:JOE SOLARESCASTANEDAJR
+        </div>
+      </div>
+
+      <!-- Morphing Telemetry Lines -->
+      <div class="my-4 p-3.5 rounded-xl bg-black/55 border border-cyan-500/20 text-left font-mono-tech text-xs sm:text-[13px] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">SYS.CORE:</span>
+          <span id="boot-line-1" class="text-[#00E5FF] truncate">0x9F4A // ПЕРЕХВАТ ТЕЛЕМЕТРИИ...</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">GATE.SEC:</span>
+          <span id="boot-line-2" class="text-[#FF1493] truncate">ФЕРВОР_КЛЮЧ // ПРОВЕРКА ДОСТУПА</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">OPERATOR:</span>
+          <span id="boot-line-3" class="text-[#FFD700] font-semibold truncate">ДЖО СОЛАРЕС КАСТАНЕДА МЛ.</span>
+        </div>
+      </div>
+
+      <!-- Normalized Progress Bar -->
+      <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10 mb-2">
+        <div id="boot-progress-bar" class="h-full w-0 rounded-full transition-all duration-75"
+             style="background: linear-gradient(90deg, #00E5FF 0%, #FF1493 65%, #FFD700 100%);"></div>
+      </div>
+      <div class="flex justify-between items-center text-[11px] font-mono-tech text-slate-400">
+        <span id="boot-phase-label">STARFIELD WARP // Z-DOLLY ENGAGED</span>
+        <span id="boot-percent" class="text-cyan-300 font-semibold">0%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       PHASE 2: MULTIVERSE_3D_HUD (Spatial Dashboard & 32-Band Equalizer)
+       ====================================================================== -->
+  <main id="hud-layer" aria-label="kenjoe_os Spatial HUD">
+    <!-- TOP BAR: System Identity, Module Preset Switcher, FERVOR Gate, & Replay -->
+    <header class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Left Identity Badge -->
+      <div class="crystal-carbon hud-interactive px-3 py-2 flex items-center gap-2.5">
+        <div class="w-2.5 h-2.5 rounded-full bg-[#00E5FF] shadow-[0_0_10px_#00E5FF] shrink-0"></div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono-tech text-xs sm:text-sm font-bold tracking-wider text-white">kenjoe_os</span>
+            <span id="active-preset-badge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-cyan-500/15 text-[#00E5FF] border border-cyan-400/30">
+              MULTIVERSE_3D_HUD
+            </span>
+          </div>
+          <div class="text-[10px] font-mono-tech text-slate-300/90 tracking-wide">
+            OP: <span class="text-[#FFD700]">JOE SOLARES CASTANEDA JR.</span> <span class="text-slate-500">|</span> <span class="text-[#FF1493]">BY:JOE SOLARESCASTANEDAJR</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Module Preset Switcher -->
+      <nav class="crystal-carbon hud-interactive px-2 py-1.5 flex items-center gap-1 overflow-x-auto max-w-full slim-scroll" aria-label="Module Preset Switcher">
+        <button data-preset="BOOT_SEQ_01" class="preset-btn px-2 py-1 rounded-lg font-mono-tech text-[10px] text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+          BOOT_SEQ_01
+        </button>
+        <button data-preset="MULTIVERSE_3D_HUD" class="preset-btn active px-2 py-1 rounded-lg font-mono-tech text-[10px] bg-[#00E5FF]/20 border border-[#00E5FF]/50 text-[#00E5FF] font-semibold transition cursor-pointer whitespace-nowrap">
+          MULTIVERSE_3D_HUD
+        </button>
+        <button data-preset="PHOTON_JOURNEY_INTRO" class="preset-btn px-2 py-1 rounded-lg font-mono-tech text-[10px] text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+          PHOTON_JOURNEY
+        </button>
+        <button data-preset="WHACKER_VIS_01" class="preset-btn px-2 py-1 rounded-lg font-mono-tech text-[10px] text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+          WHACKER_VIS_01
+        </button>
+        <button data-preset="VEHICLE_SHOWCASE_RIG" class="preset-btn px-2 py-1 rounded-lg font-mono-tech text-[10px] text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+          VEHICLE_RIG
+        </button>
+      </nav>
+
+      <!-- Right FERVOR Gate & Replay Controls -->
+      <div class="flex items-center gap-2 hud-interactive">
+        <div class="crystal-carbon fervor-pulse px-3 py-1.5 flex items-center gap-2">
+          <svg class="w-4 h-4 text-[#00E5FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+            <path d="M9 12l2 2 4-4" stroke="#FFD700"/>
+          </svg>
+          <div class="font-mono-tech leading-tight">
+            <div class="text-[9px] text-slate-400 uppercase">FERVOR SECURITY GATE</div>
+            <div class="text-[10px] sm:text-[11px] font-bold text-[#00E5FF]">VERIFIED // FULL-NAME REGISTRY LOCKED</div>
+          </div>
+        </div>
+
+        <button id="btn-replay-boot"
+                class="crystal-carbon px-3 py-2 font-mono-tech text-[11px] font-semibold text-white hover:text-[#00E5FF] active:scale-95 transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                title="Replay BOOT_SEQ_01">
+          <svg class="w-3.5 h-3.5 text-[#FF1493]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          <span>REPLAY BOOT</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MIDDLE LAYER: Left Telemetry Node Inspector & Right Cinematic Rig Controls -->
+    <div class="flex-1 flex items-center justify-between my-1.5 pointer-events-none min-h-0">
+      <!-- Left Panel: Telemetry Node Inspector -->
+      <aside class="crystal-carbon hud-interactive w-60 sm:w-64 p-3 flex flex-col gap-2 max-h-full overflow-y-auto slim-scroll">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1">
+          <span class="font-mono-tech text-[11px] font-bold tracking-wider text-[#00E5FF]">TELEMETRY NODES</span>
+          <span class="font-mono-tech text-[10px] text-[#FFD700]">CLICK 3D / HUD</span>
+        </div>
+
+        <div id="node-selector" class="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px]">
+          <button data-node="0" class="node-btn active px-2 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-white text-left cursor-pointer">
+            01 // TOROID
+          </button>
+          <button data-node="1" class="node-btn px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-cyan-400/40 text-left cursor-pointer">
+            02 // 120-CELL
+          </button>
+          <button data-node="2" class="node-btn px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-cyan-400/40 text-left cursor-pointer">
+            03 // FERVOR
+          </button>
+          <button data-node="3" class="node-btn px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-cyan-400/40 text-left cursor-pointer">
+            04 // WHACKER
+          </button>
+        </div>
+
+        <!-- Selected Node Readout -->
+        <div class="p-2.5 rounded-xl bg-black/50 border border-white/10 font-mono-tech text-[10px] space-y-1">
+          <div class="flex justify-between gap-1">
+            <span class="text-slate-400">NODE ID:</span>
+            <span id="insp-id" class="text-[#00E5FF] font-semibold truncate">TOROID_MANIFOLD_01</span>
+          </div>
+          <div class="flex justify-between gap-1">
+            <span class="text-slate-400">STATUS:</span>
+            <span id="insp-status" class="text-emerald-400 font-semibold">ONLINE // SYNCED</span>
+          </div>
+          <div class="flex justify-between gap-1">
+            <span class="text-slate-400">HARMONIC:</span>
+            <span id="insp-harmonic" class="text-[#FF1493] truncate">92.0 BPM // SUB-LOCK</span>
+          </div>
+          <div class="flex justify-between gap-1">
+            <span class="text-slate-400">COORDS:</span>
+            <span id="insp-coords" class="text-[#FFD700]">[0.00, 0.00, 1.00]</span>
+          </div>
+          <p id="insp-desc" class="text-[10px] text-slate-300/85 pt-1 leading-snug border-t border-white/5">
+            Primary spatial toroid lattice modulated by sub-bass frequency bands (20–120 Hz).
+          </p>
+        </div>
+      </aside>
+
+      <!-- Right Panel: Camera Rig & Manifold Morph/Energy Controls -->
+      <aside class="crystal-carbon hud-interactive w-60 sm:w-64 p-3 ml-auto flex flex-col gap-2.5 max-h-full overflow-y-auto slim-scroll">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1">
+          <span class="font-mono-tech text-[11px] font-bold tracking-wider text-[#FF1493]">CINEMATIC RIG</span>
+          <span id="hud-fps-badge" class="font-mono-tech text-[10px] text-cyan-300">60 FPS</span>
+        </div>
+
+        <!-- Camera Roll Control (Clamped +-18 deg per normalized spec) -->
+        <div class="space-y-1">
+          <div class="flex justify-between font-mono-tech text-[10px]">
+            <span class="text-slate-300">LENS ROLL (±18°)</span>
+            <span id="roll-val-label" class="text-[#FFD700]">0.0°</span>
+          </div>
+          <input id="slider-roll" type="range" min="-18" max="18" step="0.5" value="0" class="kj-slider" />
+        </div>
+
+        <!-- Manifold Morph / Energy Control -->
+        <div class="space-y-1">
+          <div class="flex justify-between font-mono-tech text-[10px]">
+            <span class="text-slate-300">MANIFOLD MORPH / ENERGY</span>
+            <span id="morph-val-label" class="text-[#FF1493]">1.00x</span>
+          </div>
+          <input id="slider-morph" type="range" min="0.2" max="2.5" step="0.05" value="1.0" class="kj-slider" />
+        </div>
+
+        <!-- Orbit Speed / Damping Control -->
+        <div class="space-y-1">
+          <div class="flex justify-between font-mono-tech text-[10px]">
+            <span class="text-slate-300">ORBIT VELOCITY</span>
+            <span id="orbit-val-label" class="text-[#00E5FF]">1.0x</span>
+          </div>
+          <input id="slider-orbit" type="range" min="0" max="2.5" step="0.1" value="1.0" class="kj-slider" />
+        </div>
+
+        <button id="btn-reset-cam"
+                class="w-full py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 font-mono-tech text-[10px] tracking-wider text-slate-200 transition cursor-pointer">
+          CENTER CAMERA RIG
+        </button>
+      </aside>
+    </div>
+
+    <!-- BOTTOM BAR: 32-Band ISO Graphic Equalizer & Audio Input Selector -->
+    <footer class="crystal-carbon hud-interactive px-3 py-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div class="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
+        <div>
+          <div class="font-mono-tech text-[11px] font-bold text-white flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-[#FF1493]"></span>
+            <span>WHACKER_VIS // 32-BAND ISO</span>
+          </div>
+          <div id="audio-source-label" class="font-mono-tech text-[10px] text-[#00E5FF]">
+            SRC: 92 BPM BOOM-BAP SYNTH
+          </div>
+        </div>
+
+        <!-- Audio Source & Play/Pause Controls -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-audio-play"
+                  class="px-2.5 py-1 rounded-lg font-mono-tech text-[10px] font-bold bg-[#00E5FF]/20 text-[#00E5FF] border border-[#00E5FF]/50 hover:bg-[#00E5FF]/30 transition cursor-pointer"
+                  title="Play / Pause Audio Pulse">
+            PAUSE
+          </button>
+          <button id="btn-audio-mic"
+                  class="px-2 py-1 rounded-lg font-mono-tech text-[10px] bg-white/5 text-slate-200 border border-white/15 hover:border-[#FF1493]/60 hover:text-[#FF1493] transition cursor-pointer"
+                  title="Use Live Microphone Input">
+            MIC
+          </button>
+          <button id="btn-audio-file"
+                  class="px-2 py-1 rounded-lg font-mono-tech text-[10px] bg-white/5 text-slate-200 border border-white/15 hover:border-[#FFD700]/60 hover:text-[#FFD700] transition cursor-pointer"
+                  title="Load Local Audio File">
+            FILE
+          </button>
+        </div>
+      </div>
+
+      <!-- 32 Equalizer Bars -->
+      <div id="eq-bars-container" class="flex-1 h-8 sm:h-10 flex items-end gap-[2px] sm:gap-1 px-1 overflow-hidden" aria-label="32-Band Audio Spectrum">
+        <!-- Populated dynamically by JS with 32 normalized bars -->
+      </div>
+
+      <div class="hidden md:flex flex-col items-end font-mono-tech text-[10px] shrink-0">
+        <span class="text-[#00E5FF]">SUB: <strong id="meter-sub">0.00</strong></span>
+        <span class="text-[#FFD700]">PEAK: <strong id="meter-peak">0.00</strong></span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * kenjoe_os // NORMALIZED CINEMATIC BOOT-TO-HUD ENGINE
+     * Designator: BY:JOE SOLARESCASTANEDAJR
+     * ============================================================================
+     */
+    (function () {
+      "use strict";
+
+      // 1. Normalized Configuration Constants
+      const CONFIG = {
+        colors: {
+          backdrop: 0x05070b,
+          cyan: 0x00e5ff,
+          magenta: 0xff1493,
+          gold: 0xffd700
+        },
+        bootDurationSec: 4.2,        // Smooth BOOT_SEQ_01 duration
+        initialRollDeg: 12.0,        // Starts at +12 deg clockwise roll, settles to 0
+        maxRollDeg: 18.0,            // Clamped roll limit
+        damping: 0.08,               // Normalized camera rotational damping
+        bpm: 92,                     // 90s boom-bap tempo profile
+        bandCount: 32
+      };
+
+      // Module Presets across kenjoe_os
+      const MODULE_PRESETS = {
+        BOOT_SEQ_01: {
+          camRadius: 15.5,
+          camPitch: 0.12,
+          rollDeg: 6.0,
+          morph: 0.9,
+          orbit: 1.4,
+          warpSpeed: 28.0,
+          toroidColor: 0x00e5ff,
+          dodecaColor: 0xff1493
+        },
+        MULTIVERSE_3D_HUD: {
+          camRadius: 14.5,
+          camPitch: 0.18,
+          rollDeg: 0.0,
+          morph: 1.0,
+          orbit: 1.0,
+          warpSpeed: 6.5,
+          toroidColor: 0x00e5ff,
+          dodecaColor: 0xff1493
+        },
+        PHOTON_JOURNEY_INTRO: {
+          camRadius: 12.2,
+          camPitch: -0.14,
+          rollDeg: -8.5,
+          morph: 1.45,
+          orbit: 1.6,
+          warpSpeed: 18.0,
+          toroidColor: 0xffd700,
+          dodecaColor: 0x00e5ff
+        },
+        WHACKER_VIS_01: {
+          camRadius: 11.4,
+          camPitch: 0.05,
+          rollDeg: 0.0,
+          morph: 1.95,
+          orbit: 1.8,
+          warpSpeed: 12.0,
+          toroidColor: 0xff1493,
+          dodecaColor: 0xffd700
+        },
+        VEHICLE_SHOWCASE_RIG: {
+          camRadius: 13.8,
+          camPitch: -0.34,
+          rollDeg: 4.5,
+          morph: 0.75,
+          orbit: 0.65,
+          warpSpeed: 4.0,
+          toroidColor: 0x00e5ff,
+          dodecaColor: 0xffd700
+        }
+      };
+
+      // Telemetry Nodes Data
+      const TELEMETRY_NODES = [
+        {
+          id: "TOROID_MANIFOLD_01",
+          short: "01",
+          status: "ONLINE // SYNCED",
+          harmonic: "92.0 BPM // SUB-LOCK",
+          coords: "[0.00, 0.00, 1.00]",
+          desc: "Primary spatial toroid lattice modulated by sub-bass frequency bands (20–120 Hz).",
+          accent: 0x00e5ff
+        },
+        {
+          id: "DODECA_120_CELL_02",
+          short: "02",
+          status: "ACTIVE // 4D-PROJ",
+          harmonic: "184.0 Hz // POLY-SYNC",
+          coords: "[0.42, -0.18, 0.88]",
+          desc: "Nested dodecahedral 120-cell projection core oscillating on mid-range snare transients.",
+          accent: 0xff1493
+        },
+        {
+          id: "FERVOR_GATE_SEC_03",
+          short: "03",
+          status: "VERIFIED // LOCKED",
+          harmonic: "AES-512 // REGISTRY",
+          coords: "[-0.65, 0.31, 0.72]",
+          desc: "Full-name registry gate confirming JOE SOLARES CASTANEDA JR. clearance.",
+          accent: 0xffd700
+        },
+        {
+          id: "WHACKER_AST_VIS_04",
+          short: "04",
+          status: "STREAMING // 32-ISO",
+          harmonic: "32-BAND // ACES_FILMIC",
+          coords: "[0.15, 0.74, -0.52]",
+          desc: "Normalized spectral analyzer feeding real-time vertex displacement across all 32 bands.",
+          accent: 0x00e5ff
+        }
+      ];
+
+      // Application State
+      const state = {
+        phase: "BOOT",               // "BOOT" | "HUD"
+        activePreset: "MULTIVERSE_3D_HUD",
+        bootElapsed: 0,
+        isPlaying: true,
+        audioMode: "SYNTH",          // "SYNTH" | "MIC" | "FILE"
+        targetRollDeg: 0,
+        currentRollDeg: CONFIG.initialRollDeg,
+        morphEnergy: 1.0,
+        orbitSpeedMultiplier: 1.0,
+        targetCamRadius: 14.5,
+        currentCamRadius: 14.5,
+        baseWarpSpeed: 6.5,
+        selectedNodeIndex: 0,
+        // Pointer orbit & raycast state
+        isDragging: false,
+        pointerDownPos: { x: 0, y: 0 },
+        prevPointer: { x: 0, y: 0 },
+        targetOrbit: { yaw: 0, pitch: 0.18 },
+        currentOrbit: { yaw: 0, pitch: 0.18 },
+        // 32-band audio array
+        bands: new Float32Array(CONFIG.bandCount)
+      };
+
+      // Web Audio API State
+      let audioCtx = null;
+      let analyser = null;
+      let freqData = null;
+      let micStream = null;
+      let fileAudioEl = null;
+      let fileSourceNode = null;
+
+      // DOM References
+      const glContainer = document.getElementById("gl-container");
+      const bootOverlay = document.getElementById("boot-overlay");
+      const bootTitle = document.getElementById("boot-title");
+      const bootLine1 = document.getElementById("boot-line-1");
+      const bootLine2 = document.getElementById("boot-line-2");
+      const bootLine3 = document.getElementById("boot-line-3");
+      const bootProgressBar = document.getElementById("boot-progress-bar");
+      const bootPercent = document.getElementById("boot-percent");
+      const bootPhaseLabel = document.getElementById("boot-phase-label");
+      const bootRollReadout = document.getElementById("boot-roll-readout");
+
+      const hudLayer = document.getElementById("hud-layer");
+      const eqContainer = document.getElementById("eq-bars-container");
+      const meterSub = document.getElementById("meter-sub");
+      const meterPeak = document.getElementById("meter-peak");
+      const hudFpsBadge = document.getElementById("hud-fps-badge");
+      const audioSourceLabel = document.getElementById("audio-source-label");
+      const activePresetBadge = document.getElementById("active-preset-badge");
+
+      const sliderRoll = document.getElementById("slider-roll");
+      const rollValLabel = document.getElementById("roll-val-label");
+      const sliderMorph = document.getElementById("slider-morph");
+      const morphValLabel = document.getElementById("morph-val-label");
+      const sliderOrbit = document.getElementById("slider-orbit");
+      const orbitValLabel = document.getElementById("orbit-val-label");
+
+      // Build 32 Equalizer DOM Bars
+      const eqBarElements = [];
+      for (let i = 0; i < CONFIG.bandCount; i++) {
+        const bar = document.createElement("div");
+        bar.className = "flex-1 rounded-t-sm transition-transform duration-75 origin-bottom";
+        bar.style.height = "100%";
+        bar.style.transform = "scaleY(0.08)";
+        if (i < 8) {
+          bar.style.background = "linear-gradient(to top, #00E5FF, #38BDF8)";
+        } else if (i < 22) {
+          bar.style.background = "linear-gradient(to top, #FF1493, #00E5FF)";
+        } else {
+          bar.style.background = "linear-gradient(to top, #FFD700, #FF1493)";
+        }
+        eqContainer.appendChild(bar);
+        eqBarElements.push(bar);
+      }
+
+      // ========================================================================
+      // 2. EXACT CUBIC-BEZIER(0.16, 1, 0.3, 1) EASING & XYRILLIC GLYPH MORPH
+      // ========================================================================
+      function cubicBezier(p1x, p1y, p2x, p2y) {
+        const cx = 3 * p1x;
+        const bx = 3 * (p2x - p1x) - cx;
+        const ax = 1 - cx - bx;
+        const cy = 3 * p1y;
+        const by = 3 * (p2y - p1y) - cy;
+        const ay = 1 - cy - by;
+
+        function sampleCurveX(t) {
+          return ((ax * t + bx) * t + cx) * t;
+        }
+        function sampleCurveY(t) {
+          return ((ay * t + by) * t + cy) * t;
+        }
+        function sampleCurveDerivativeX(t) {
+          return (3 * ax * t + 2 * bx) * t + cx;
+        }
+
+        return function (x) {
+          if (x <= 0) return 0;
+          if (x >= 1) return 1;
+          let t = x;
+          for (let i = 0; i < 6; i++) {
+            const xEst = sampleCurveX(t) - x;
+            const d = sampleCurveDerivativeX(t);
+            if (Math.abs(d) < 1e-6) break;
+            t -= xEst / d;
+          }
+          return sampleCurveY(Math.min(Math.max(t, 0), 1));
+        };
+      }
+
+      const easeCinematic = cubicBezier(0.16, 1, 0.3, 1);
+
+      const XYRILLIC_CHARS = "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789#$%&@*";
+
+      function morphText(sourceCyrillic, targetEnglish, progress) {
+        const len = Math.max(sourceCyrillic.length, targetEnglish.length);
+        let out = "";
+        for (let i = 0; i < len; i++) {
+          const charThreshold = (i / len) * 0.85;
+          if (progress >= charThreshold + 0.15) {
+            out += targetEnglish[i] || "";
+          } else if (progress <= charThreshold * 0.5) {
+            out += sourceCyrillic[i] || "";
+          } else {
+            const randIdx = Math.floor(Math.random() * XYRILLIC_CHARS.length);
+            out += XYRILLIC_CHARS[randIdx];
+          }
+        }
+        return out;
+      }
+
+      const BOOT_STRINGS = {
+        title: {
+          src: "КЭНДЖО_ОС // ИНИЦИАЛИЗАЦИЯ",
+          dst: "kenjoe_os // SYSTEM ONLINE"
+        },
+        line1: {
+          src: "0x9F4A // ПЕРЕХВАТ ТЕЛЕМЕТРИИ...",
+          dst: "MULTIVERSE_3D_HUD // READY"
+        },
+        line2: {
+          src: "ФЕРВОР_КЛЮЧ // ПРОВЕРКА ДОСТУПА",
+          dst: "FERVOR GATE // REGISTRY LOCKED"
+        },
+        line3: {
+          src: "ДЖО СОЛАРЕС КАСТАНЕДА МЛ.",
+          dst: "JOE SOLARES CASTANEDA JR."
+        }
+      };
+
+      // ========================================================================
+      // 3. THREE.JS SCENE, STARFIELD WARP & NESTED MANIFOLD RIG
+      // ========================================================================
+      let scene, camera, renderer, raycaster, pointerNDC;
+      let starField, starPositions, starVelocities;
+      let manifoldGroup, toroidMesh, toroidBasePos;
+      let dodecaOuter, dodecaInner, orbitalRing, nodeMarkers = [];
+
+      function initThree() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(CONFIG.colors.backdrop);
+        scene.fog = new THREE.FogExp2(CONFIG.colors.backdrop, 0.012);
+
+        const width = glContainer.clientWidth || window.innerWidth;
+        const height = glContainer.clientHeight || window.innerHeight;
+
+        camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 400);
+        camera.position.set(0, 0, 58);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        glContainer.appendChild(renderer.domElement);
+
+        raycaster = new THREE.Raycaster();
+        pointerNDC = new THREE.Vector2();
+
+        // Ambient & Point Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+        scene.add(ambientLight);
+
+        const cyanLight = new THREE.PointLight(CONFIG.colors.cyan, 2.2, 60);
+        cyanLight.position.set(10, 8, 12);
+        scene.add(cyanLight);
+
+        const magentaLight = new THREE.PointLight(CONFIG.colors.magenta, 2.0, 60);
+        magentaLight.position.set(-10, -8, 10);
+        scene.add(magentaLight);
+
+        const goldLight = new THREE.PointLight(CONFIG.colors.gold, 1.5, 45);
+        goldLight.position.set(0, 12, -10);
+        scene.add(goldLight);
+
+        buildStarfield();
+        buildManifold();
+      }
+
+      function buildStarfield() {
+        const starCount = 1400;
+        const geometry = new THREE.BufferGeometry();
+        starPositions = new Float32Array(starCount * 3);
+        const colors = new Float32Array(starCount * 3);
+        starVelocities = new Float32Array(starCount);
+
+        const cCyan = new THREE.Color(CONFIG.colors.cyan);
+        const cMagenta = new THREE.Color(CONFIG.colors.magenta);
+        const cGold = new THREE.Color(CONFIG.colors.gold);
+
+        for (let i = 0; i < starCount; i++) {
+          const i3 = i * 3;
+          const radius = 6 + Math.random() * 65;
+          const theta = Math.random() * Math.PI * 2;
+          starPositions[i3] = Math.cos(theta) * radius;
+          starPositions[i3 + 1] = Math.sin(theta) * radius;
+          starPositions[i3 + 2] = (Math.random() - 0.5) * 180;
+
+          starVelocities[i] = 0.6 + Math.random() * 1.4;
+
+          const pick = Math.random();
+          const chosen = pick < 0.55 ? cCyan : (pick < 0.85 ? cMagenta : cGold);
+          colors[i3] = chosen.r;
+          colors[i3 + 1] = chosen.g;
+          colors[i3 + 2] = chosen.b;
+        }
+
+        geometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({
+          size: 0.42,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.88,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+
+        starField = new THREE.Points(geometry, material);
+        scene.add(starField);
+      }
+
+      function buildManifold() {
+        manifoldGroup = new THREE.Group();
+        scene.add(manifoldGroup);
+
+        // 1. Primary Wireframe Toroid (Audio-Reactive Vertex Pulse)
+        const toroidGeo = new THREE.TorusGeometry(4.4, 1.35, 28, 72);
+        toroidBasePos = Float32Array.from(toroidGeo.attributes.position.array);
+        const toroidMat = new THREE.MeshBasicMaterial({
+          color: CONFIG.colors.cyan,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.44
+        });
+        toroidMesh = new THREE.Mesh(toroidGeo, toroidMat);
+        manifoldGroup.add(toroidMesh);
+
+        // 2. Nested Dodecahedral / 120-Cell-Inspired Outer Cage
+        const dodecaOuterGeo = new THREE.DodecahedronGeometry(2.75, 1);
+        const dodecaOuterEdges = new THREE.EdgesGeometry(dodecaOuterGeo);
+        const dodecaOuterMat = new THREE.LineBasicMaterial({
+          color: CONFIG.colors.magenta,
+          transparent: true,
+          opacity: 0.80
+        });
+        dodecaOuter = new THREE.LineSegments(dodecaOuterEdges, dodecaOuterMat);
+        manifoldGroup.add(dodecaOuter);
+
+        // 3. Inner Gold Core Dodecahedron
+        const dodecaInnerGeo = new THREE.DodecahedronGeometry(1.45, 0);
+        const dodecaInnerEdges = new THREE.EdgesGeometry(dodecaInnerGeo);
+        const dodecaInnerMat = new THREE.LineBasicMaterial({
+          color: CONFIG.colors.gold,
+          transparent: true,
+          opacity: 0.92
+        });
+        dodecaInner = new THREE.LineSegments(dodecaInnerEdges, dodecaInnerMat);
+        manifoldGroup.add(dodecaInner);
+
+        // 4. Equatorial Telemetry Orbital Ring & 4 Clickable Node Beacons
+        const ringGeo = new THREE.RingGeometry(6.1, 6.18, 96);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: CONFIG.colors.gold,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.35
+        });
+        orbitalRing = new THREE.Mesh(ringGeo, ringMat);
+        orbitalRing.rotation.x = Math.PI / 2.4;
+        manifoldGroup.add(orbitalRing);
+
+        const beaconGeo = new THREE.OctahedronGeometry(0.42, 0);
+        TELEMETRY_NODES.forEach((node, idx) => {
+          const angle = (idx / TELEMETRY_NODES.length) * Math.PI * 2;
+          const mat = new THREE.MeshBasicMaterial({
+            color: node.accent,
+            wireframe: false
+          });
+          const mesh = new THREE.Mesh(beaconGeo, mat);
+          mesh.position.set(Math.cos(angle) * 6.14, 0, Math.sin(angle) * 6.14);
+          mesh.userData.nodeIndex = idx;
+          orbitalRing.add(mesh);
+          nodeMarkers.push(mesh);
+        });
+      }
+
+      // ========================================================================
+      // 4. 32-BAND SPECTRUM ENGINE (SYNTHETIC 92 BPM BOOM-BAP + WEB AUDIO API)
+      // ========================================================================
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextCls();
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.78;
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function stopActiveWebAudioStreams() {
+        if (micStream) {
+          micStream.getTracks().forEach((t) => t.stop());
+          micStream = null;
+        }
+        if (fileAudioEl) {
+          fileAudioEl.pause();
+        }
+      }
+
+      async function activateMicAudio() {
+        try {
+          ensureAudioContext();
+          stopActiveWebAudioStreams();
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const micSource = audioCtx.createMediaStreamSource(micStream);
+          micSource.connect(analyser);
+          state.audioMode = "MIC";
+          state.isPlaying = true;
+          document.getElementById("btn-audio-play").textContent = "PAUSE";
+          audioSourceLabel.textContent = "SRC: LIVE MICROPHONE FFT";
+        } catch (err) {
+          state.audioMode = "SYNTH";
+          audioSourceLabel.textContent = "SRC: 92 BPM SYNTH (MIC BLOCKED)";
+        }
+      }
+
+      function activateFileAudio(file) {
+        if (!file) return;
+        ensureAudioContext();
+        stopActiveWebAudioStreams();
+
+        const url = URL.createObjectURL(file);
+        if (!fileAudioEl) {
+          fileAudioEl = new Audio();
+          fileAudioEl.crossOrigin = "anonymous";
+          fileAudioEl.loop = true;
+          fileSourceNode = audioCtx.createMediaElementSource(fileAudioEl);
+          fileSourceNode.connect(analyser);
+          analyser.connect(audioCtx.destination);
+        }
+        fileAudioEl.src = url;
+        fileAudioEl.play();
+        state.audioMode = "FILE";
+        state.isPlaying = true;
+        document.getElementById("btn-audio-play").textContent = "PAUSE";
+        audioSourceLabel.textContent = `SRC: ${file.name.slice(0, 22).toUpperCase()}`;
+      }
+
+      function updateSpectrum(timeSec) {
+        let subSum = 0;
+        let peakVal = 0;
+
+        if (!state.isPlaying) {
+          for (let i = 0; i < CONFIG.bandCount; i++) {
+            state.bands[i] = state.bands[i] * 0.88 + 0.04 * 0.12;
+            if (i < 8) subSum += state.bands[i];
+            if (state.bands[i] > peakVal) peakVal = state.bands[i];
+            eqBarElements[i].style.transform = `scaleY(${state.bands[i].toFixed(3)})`;
+          }
+          const subAvg = subSum / 8;
+          meterSub.textContent = subAvg.toFixed(2);
+          meterPeak.textContent = peakVal.toFixed(2);
+          return { subAvg, peakVal };
+        }
+
+        if ((state.audioMode === "MIC" || state.audioMode === "FILE") && analyser && freqData) {
+          analyser.getByteFrequencyData(freqData);
+          const binCount = freqData.length;
+          for (let i = 0; i < CONFIG.bandCount; i++) {
+            const t0 = Math.pow(i / CONFIG.bandCount, 1.35);
+            const t1 = Math.pow((i + 1) / CONFIG.bandCount, 1.35);
+            const start = Math.min(binCount - 1, Math.floor(t0 * binCount));
+            const end = Math.max(start + 1, Math.min(binCount, Math.ceil(t1 * binCount)));
+            let maxBin = 0;
+            for (let b = start; b < end; b++) {
+              const v = freqData[b] / 255;
+              if (v > maxBin) maxBin = v;
+            }
+            const clamped = Math.min(Math.max(maxBin, 0.04), 1.0);
+            state.bands[i] = state.bands[i] * 0.72 + clamped * 0.28;
+            if (i < 8) subSum += state.bands[i];
+            if (state.bands[i] > peakVal) peakVal = state.bands[i];
+            eqBarElements[i].style.transform = `scaleY(${state.bands[i].toFixed(3)})`;
+          }
+        } else {
+          // Synthetic 92 BPM 90s Boom-Bap Beat Generator
+          const beatsPerSec = CONFIG.bpm / 60;
+          const beatPhase = (timeSec * beatsPerSec) % 4;
+
+          const kick1 = Math.exp(-Math.pow((beatPhase - 0.0) * 5.5, 2));
+          const kick2 = Math.exp(-Math.pow((beatPhase - 2.5) * 6.0, 2)) * 0.85;
+          const kick = Math.max(kick1, kick2);
+
+          const snare1 = Math.exp(-Math.pow((beatPhase - 1.0) * 6.5, 2));
+          const snare2 = Math.exp(-Math.pow((beatPhase - 3.0) * 6.5, 2));
+          const snare = Math.max(snare1, snare2);
+
+          const hatPhase = (timeSec * beatsPerSec * 2) % 1;
+          const hat = Math.exp(-hatPhase * 9.0) * 0.65;
+
+          for (let i = 0; i < CONFIG.bandCount; i++) {
+            let target = 0.06;
+            if (i < 8) {
+              const weight = 1 - i / 8;
+              target = 0.12 + kick * (0.65 + 0.25 * weight) + 0.08 * Math.sin(timeSec * 3.1 + i);
+            } else if (i < 22) {
+              const midBell = Math.sin(((i - 8) / 14) * Math.PI);
+              target = 0.1 + snare * (0.55 * midBell + 0.2) + 0.12 * Math.abs(Math.sin(timeSec * 2.3 + i * 0.6));
+            } else {
+              target = 0.08 + hat * (0.45 + 0.35 * Math.sin(i * 1.3 + timeSec * 8));
+            }
+
+            target = Math.min(Math.max(target, 0.04), 1.0);
+            state.bands[i] = state.bands[i] * 0.72 + target * 0.28;
+
+            if (i < 8) subSum += state.bands[i];
+            if (state.bands[i] > peakVal) peakVal = state.bands[i];
+            eqBarElements[i].style.transform = `scaleY(${state.bands[i].toFixed(3)})`;
+          }
+        }
+
+        const subAvg = subSum / 8;
+        meterSub.textContent = subAvg.toFixed(2);
+        meterPeak.textContent = peakVal.toFixed(2);
+        return { subAvg, peakVal };
+      }
+
+      // ========================================================================
+      // 5. BOOT SEQUENCE & MODULE PRESET CONTROLLER
+      // ========================================================================
+      function finishBootSequence() {
+        state.phase = "HUD";
+        state.currentRollDeg = state.targetRollDeg;
+        bootOverlay.classList.add("boot-hidden");
+        hudLayer.classList.add("hud-visible");
+      }
+
+      function startBootSequence() {
+        state.phase = "BOOT";
+        state.bootElapsed = 0;
+        state.currentRollDeg = CONFIG.initialRollDeg;
+        state.targetRollDeg = 0;
+        sliderRoll.value = "0";
+        rollValLabel.textContent = "0.0°";
+
+        camera.position.set(0, 0, 58);
+        state.targetOrbit = { yaw: 0, pitch: 0.18 };
+        state.currentOrbit = { yaw: 0, pitch: 0.18 };
+
+        bootOverlay.classList.remove("boot-hidden");
+        hudLayer.classList.remove("hud-visible");
+      }
+
+      function updateBootSequence(dt) {
+        state.bootElapsed += dt;
+        const rawProgress = Math.min(state.bootElapsed / CONFIG.bootDurationSec, 1.0);
+        const eased = easeCinematic(rawProgress);
+
+        // Z-axis dolly push-in from z=58 to targetCamRadius
+        camera.position.z = 58 - eased * (58 - state.targetCamRadius);
+
+        // +12 degree clockwise roll settling smoothly to 0 degrees
+        state.currentRollDeg = CONFIG.initialRollDeg * (1 - eased);
+        bootRollReadout.textContent = `ROLL: ${state.currentRollDeg >= 0 ? "+" : ""}${state.currentRollDeg.toFixed(1)}°`;
+
+        // Morph Xyrillic telemetry lines into verified English status
+        bootTitle.textContent = morphText(BOOT_STRINGS.title.src, BOOT_STRINGS.title.dst, eased);
+        bootLine1.textContent = morphText(BOOT_STRINGS.line1.src, BOOT_STRINGS.line1.dst, eased);
+        bootLine2.textContent = morphText(BOOT_STRINGS.line2.src, BOOT_STRINGS.line2.dst, eased);
+        bootLine3.textContent = morphText(BOOT_STRINGS.line3.src, BOOT_STRINGS.line3.dst, eased);
+
+        const pct = Math.round(rawProgress * 100);
+        bootProgressBar.style.width = `${pct}%`;
+        bootPercent.textContent = `${pct}%`;
+
+        if (rawProgress < 0.45) {
+          bootPhaseLabel.textContent = "STARFIELD WARP // Z-DOLLY ENGAGED";
+        } else if (rawProgress < 0.85) {
+          bootPhaseLabel.textContent = "DECODING XYRILLIC TELEMETRY // FERVOR HANDSHAKE";
+        } else {
+          bootPhaseLabel.textContent = "LOCKING MULTIVERSE_3D_HUD // OPERATOR VERIFIED";
+        }
+
+        if (rawProgress >= 1.0) {
+          finishBootSequence();
+        }
+      }
+
+      function applyModulePreset(presetKey) {
+        const preset = MODULE_PRESETS[presetKey];
+        if (!preset) return;
+
+        state.activePreset = presetKey;
+        activePresetBadge.textContent = presetKey;
+
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          if (btn.dataset.preset === presetKey) {
+            btn.classList.add("active", "bg-[#00E5FF]/20", "border", "border-[#00E5FF]/50", "text-[#00E5FF]", "font-semibold");
+            btn.classList.remove("text-slate-300");
+          } else {
+            btn.classList.remove("active", "bg-[#00E5FF]/20", "border", "border-[#00E5FF]/50", "text-[#00E5FF]", "font-semibold");
+            btn.classList.add("text-slate-300");
+          }
+        });
+
+        if (presetKey === "BOOT_SEQ_01") {
+          startBootSequence();
+          return;
+        }
+
+        if (state.phase === "BOOT") {
+          finishBootSequence();
+        }
+
+        state.targetCamRadius = preset.camRadius;
+        state.targetOrbit.pitch = preset.camPitch;
+        state.targetRollDeg = preset.rollDeg;
+        state.morphEnergy = preset.morph;
+        state.orbitSpeedMultiplier = preset.orbit;
+        state.baseWarpSpeed = preset.warpSpeed;
+
+        sliderRoll.value = String(preset.rollDeg);
+        rollValLabel.textContent = `${preset.rollDeg >= 0 ? "+" : ""}${preset.rollDeg.toFixed(1)}°`;
+        sliderMorph.value = String(preset.morph);
+        morphValLabel.textContent = `${preset.morph.toFixed(2)}x`;
+        sliderOrbit.value = String(preset.orbit);
+        orbitValLabel.textContent = `${preset.orbit.toFixed(1)}x`;
+
+        toroidMesh.material.color.setHex(preset.toroidColor);
+        dodecaOuter.material.color.setHex(preset.dodecaColor);
+      }
+
+      // ========================================================================
+      // 6. UI EVENT LISTENERS & CLICKABLE 3D TELEMETRY NODES
+      // ========================================================================
+      function selectTelemetryNode(index) {
+        state.selectedNodeIndex = index % TELEMETRY_NODES.length;
+        const node = TELEMETRY_NODES[state.selectedNodeIndex];
+
+        document.getElementById("insp-id").textContent = node.id;
+        document.getElementById("insp-status").textContent = node.status;
+        document.getElementById("insp-harmonic").textContent = node.harmonic;
+        document.getElementById("insp-coords").textContent = node.coords;
+        document.getElementById("insp-desc").textContent = node.desc;
+
+        document.querySelectorAll(".node-btn").forEach((btn, idx) => {
+          if (idx === state.selectedNodeIndex) {
+            btn.classList.add("bg-cyan-500/20", "border-cyan-400/50", "text-white");
+            btn.classList.remove("bg-white/5", "border-white/10", "text-slate-300");
+          } else {
+            btn.classList.remove("bg-cyan-500/20", "border-cyan-400/50", "text-white");
+            btn.classList.add("bg-white/5", "border-white/10", "text-slate-300");
+          }
+        });
+
+        state.targetOrbit.yaw = (state.selectedNodeIndex - 1.5) * 0.45;
+      }
+
+      document.querySelectorAll(".node-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectTelemetryNode(parseInt(btn.dataset.node, 10));
+        });
+      });
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyModulePreset(btn.dataset.preset);
+        });
+      });
+
+      document.getElementById("btn-skip-boot").addEventListener("click", finishBootSequence);
+      document.getElementById("btn-replay-boot").addEventListener("click", startBootSequence);
+
+      const btnAudioPlay = document.getElementById("btn-audio-play");
+      btnAudioPlay.addEventListener("click", () => {
+        state.isPlaying = !state.isPlaying;
+        btnAudioPlay.textContent = state.isPlaying ? "PAUSE" : "PLAY";
+        if (fileAudioEl && state.audioMode === "FILE") {
+          if (state.isPlaying) fileAudioEl.play();
+          else fileAudioEl.pause();
+        }
+      });
+
+      document.getElementById("btn-audio-mic").addEventListener("click", activateMicAudio);
+
+      const fileInput = document.getElementById("audio-file-input");
+      document.getElementById("btn-audio-file").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) {
+          activateFileAudio(e.target.files[0]);
+        }
+      });
+
+      sliderRoll.addEventListener("input", (e) => {
+        const val = Math.min(Math.max(parseFloat(e.target.value), -CONFIG.maxRollDeg), CONFIG.maxRollDeg);
+        state.targetRollDeg = val;
+        rollValLabel.textContent = `${val >= 0 ? "+" : ""}${val.toFixed(1)}°`;
+      });
+
+      sliderMorph.addEventListener("input", (e) => {
+        state.morphEnergy = parseFloat(e.target.value);
+        morphValLabel.textContent = `${state.morphEnergy.toFixed(2)}x`;
+      });
+
+      sliderOrbit.addEventListener("input", (e) => {
+        state.orbitSpeedMultiplier = parseFloat(e.target.value);
+        orbitValLabel.textContent = `${state.orbitSpeedMultiplier.toFixed(1)}x`;
+      });
+
+      document.getElementById("btn-reset-cam").addEventListener("click", () => {
+        state.targetRollDeg = 0;
+        sliderRoll.value = "0";
+        rollValLabel.textContent = "0.0°";
+        state.targetOrbit = { yaw: 0, pitch: 0.18 };
+        state.targetCamRadius = 14.5;
+      });
+
+      // Pointer Drag Orbit + Raycast Click on 3D Telemetry Node Beacons
+      glContainer.addEventListener("pointerdown", (e) => {
+        state.isDragging = true;
+        state.pointerDownPos = { x: e.clientX, y: e.clientY };
+        state.prevPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!state.isDragging || state.phase !== "HUD") return;
+        const dx = e.clientX - state.prevPointer.x;
+        const dy = e.clientY - state.prevPointer.y;
+        state.prevPointer = { x: e.clientX, y: e.clientY };
+
+        state.targetOrbit.yaw += dx * 0.0065;
+        state.targetOrbit.pitch = Math.min(Math.max(state.targetOrbit.pitch + dy * 0.005, -0.85), 0.85);
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        if (state.isDragging && state.phase === "HUD") {
+          const dist = Math.hypot(e.clientX - state.pointerDownPos.x, e.clientY - state.pointerDownPos.y);
+          if (dist < 6 && raycaster && camera) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(nodeMarkers, false);
+            if (hits.length > 0 && typeof hits[0].object.userData.nodeIndex === "number") {
+              selectTelemetryNode(hits[0].object.userData.nodeIndex);
+            }
+          }
+        }
+        state.isDragging = false;
+      });
+
+      // Responsive Resize Handler
+      window.addEventListener("resize", () => {
+        if (!camera || !renderer) return;
+        const w = glContainer.clientWidth || window.innerWidth;
+        const h = glContainer.clientHeight || window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      // ========================================================================
+      // 7. DETERMINISTIC 60 FPS DELTA-TIME RENDER LOOP
+      // ========================================================================
+      let lastTimeMs = performance.now();
+      let totalTimeSec = 0;
+      let fpsFrameCount = 0;
+      let fpsAccumSec = 0;
+
+      function animate(nowMs) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((nowMs - lastTimeMs) / 1000, 0.05);
+        lastTimeMs = nowMs;
+        totalTimeSec += dt;
+
+        // FPS Counter Update
+        fpsFrameCount++;
+        fpsAccumSec += dt;
+        if (fpsAccumSec >= 0.5) {
+          const fps = Math.min(60, Math.round(fpsFrameCount / fpsAccumSec));
+          if (hudFpsBadge) hudFpsBadge.textContent = `${fps} FPS`;
+          fpsFrameCount = 0;
+          fpsAccumSec = 0;
+        }
+
+        // Update 32-Band Audio Spectrum
+        const { subAvg, peakVal } = updateSpectrum(totalTimeSec);
+
+        // Phase Logic
+        if (state.phase === "BOOT") {
+          updateBootSequence(dt);
+        } else {
+          state.currentRollDeg += (state.targetRollDeg - state.currentRollDeg) * CONFIG.damping;
+        }
+
+        // Starfield Warp Motion
+        const warpSpeed = state.phase === "BOOT" ? 68.0 : state.baseWarpSpeed + subAvg * 12.0 * state.morphEnergy;
+        const posAttr = starField.geometry.attributes.position;
+        for (let i = 0; i < starVelocities.length; i++) {
+          const zIdx = i * 3 + 2;
+          starPositions[zIdx] += warpSpeed * starVelocities[i] * dt;
+          if (starPositions[zIdx] > 65) {
+            starPositions[zIdx] = -115;
+          }
+        }
+        posAttr.needsUpdate = true;
+
+        // Reactive Harmonic Vertex Pulse on Toroid Wireframe
+        const toroidPos = toroidMesh.geometry.attributes.position;
+        const arr = toroidPos.array;
+        const pulseAmp = (0.06 + subAvg * 0.42) * state.morphEnergy;
+        for (let i = 0; i < arr.length; i += 3) {
+          const bx = toroidBasePos[i];
+          const by = toroidBasePos[i + 1];
+          const bz = toroidBasePos[i + 2];
+          const wave = Math.sin(bx * 1.4 + totalTimeSec * 3.2) * Math.cos(by * 1.4 - totalTimeSec * 2.5);
+          const scale = 1.0 + wave * pulseAmp;
+          arr[i] = bx * scale;
+          arr[i + 1] = by * scale;
+          arr[i + 2] = bz * scale;
+        }
+        toroidPos.needsUpdate = true;
+
+        // Manifold Rotations
+        const spin = dt * state.orbitSpeedMultiplier;
+        toroidMesh.rotation.x += 0.22 * spin;
+        toroidMesh.rotation.y += 0.35 * spin;
+
+        dodecaOuter.rotation.y -= 0.45 * spin;
+        dodecaOuter.rotation.z += 0.25 * spin;
+        const outerScale = 1.0 + peakVal * 0.14 * state.morphEnergy;
+        dodecaOuter.scale.setScalar(outerScale);
+
+        dodecaInner.rotation.x += 0.65 * spin;
+        dodecaInner.rotation.y += 0.55 * spin;
+        dodecaInner.scale.setScalar(1.0 + subAvg * 0.28 * state.morphEnergy);
+
+        orbitalRing.rotation.z += 0.3 * spin;
+
+        // Highlight Active Telemetry Node Beacon
+        nodeMarkers.forEach((marker, idx) => {
+          const isSelected = idx === state.selectedNodeIndex;
+          const s = isSelected ? 1.55 + Math.sin(totalTimeSec * 6) * 0.25 : 0.95;
+          marker.scale.setScalar(s);
+        });
+
+        // Smooth Camera Orbit + Micro-Drift + Normalized Lens Roll
+        state.currentOrbit.yaw += (state.targetOrbit.yaw - state.currentOrbit.yaw) * CONFIG.damping;
+        state.currentOrbit.pitch += (state.targetOrbit.pitch - state.currentOrbit.pitch) * CONFIG.damping;
+        state.currentCamRadius += (state.targetCamRadius - state.currentCamRadius) * CONFIG.damping;
+
+        const idleDriftX = Math.sin(totalTimeSec * 0.45) * 0.32;
+        const idleDriftY = Math.cos(totalTimeSec * 0.35) * 0.20;
+
+        if (state.phase === "HUD") {
+          const radius = state.currentCamRadius - subAvg * 0.45 * state.morphEnergy;
+          camera.position.x = Math.sin(state.currentOrbit.yaw) * radius + idleDriftX;
+          camera.position.y = Math.sin(state.currentOrbit.pitch) * (radius * 0.65) + idleDriftY;
+          camera.position.z = Math.cos(state.currentOrbit.yaw) * radius;
+        }
+
+        camera.lookAt(0, 0, 0);
+        const clampedRoll = Math.min(Math.max(state.currentRollDeg, -CONFIG.maxRollDeg), CONFIG.maxRollDeg);
+        camera.rotation.z += (clampedRoll * Math.PI) / 180;
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        initThree();
+        startBootSequence();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KENJOE MULTIVERSE OS // TWI 2D & Buxley Entourage HUD</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Orbitron, JetBrains Mono, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --bg-void: #030712;
+      --cyan-neon: #00f3ff;
+      --emerald-neon: #00ff9d;
+      --magenta-neon: #ff007f;
+      --amber-neon: #ffb700;
+      --violet-neon: #a855f7;
+      --glass-bg: rgba(6, 13, 28, 0.72);
+      --glass-border: rgba(0, 243, 255, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Glassmorphism HUD Panel */
+    .hud-glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 0 24px rgba(0, 243, 255, 0.08), inset 0 0 18px rgba(0, 243, 255, 0.04);
+    }
+
+    .hud-glass-magenta {
+      background: rgba(24, 6, 20, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 0, 127, 0.45);
+      box-shadow: 0 0 24px rgba(255, 0, 127, 0.16);
+    }
+
+    /* Subtle CRT / Scanline Overlay */
+    .scanlines {
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 243, 255, 0.025) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    /* Custom Scrollbar for Logs & Node Lists */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(3, 7, 18, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 243, 255, 0.35);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 243, 255, 0.7);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(0, 243, 255, 0.18);
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #00f3ff;
+      box-shadow: 0 0 10px #00f3ff;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+
+    /* Floating 2D Canvas Labels projected from 3D */
+    .world-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-fast {
+      animation: pulseGlow 1.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+  <!-- Full-Viewport WebGL 3D Canvas Container -->
+  <div id="webgl-container" class="absolute inset-0 w-full h-full z-0"></div>
+
+  <!-- Projected 3D Spatial Labels Layer -->
+  <div id="labels-layer" class="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Subtle Sci-Fi Scanline Overlay -->
+  <div class="scanlines absolute inset-0 w-full h-full z-20"></div>
+
+  <!-- ==================== TOP COMMAND BAR ==================== -->
+  <header class="absolute top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl hud-glass">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-400/50 flex items-center justify-center shadow-[0_0_15px_rgba(0,243,255,0.25)]">
+        <svg class="w-5 h-5 text-[#00f3ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-orbitron text-xs sm:text-sm md:text-base font-bold tracking-wider text-[#00f3ff]">
+            KENJOE MULTIVERSE OS
+          </h1>
+          <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono-tech rounded bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+            TWI_2D MATRIX v2.4
+          </span>
+        </div>
+        <p class="text-[10px] sm:text-xs font-mono-tech text-slate-400">
+          BUXLEY ENTOURAGE ORCHESTRATOR // BEST FIT ROUTING &amp; MIRROR RIG SYNC
+        </p>
+      </div>
+    </div>
+
+    <!-- Live System Telemetry Badges -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <!-- SHA-256 Validator Status -->
+      <div id="validator-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/40 text-emerald-300 text-[11px] font-mono-tech">
+        <span class="w-2 h-2 rounded-full bg-[#00ff9d] shadow-[0_0_8px_#00ff9d] animate-pulse-fast"></span>
+        <span>SHA-256 VALIDATOR: <strong id="validator-count">20/20 VERIFIED</strong></span>
+      </div>
+
+      <!-- Mirror Rig Status -->
+      <div id="mirror-badge" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purple-500/15 border border-purple-400/40 text-purple-200 text-[11px] font-mono-tech">
+        <span class="w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7]"></span>
+        <span>MIRROR RIG: <strong id="mirror-status-text">CRDT SYNC ACTIVE</strong></span>
+      </div>
+
+      <!-- Tick / FPS Counter -->
+      <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-cyan-500/25 text-[11px] font-mono-tech text-cyan-300">
+        <span id="fps-counter">60 FPS</span> <span class="text-slate-500">|</span> <span id="tick-counter">T:0000</span>
+      </div>
+
+      <!-- Toggle Panels Button (Mobile/Compact) -->
+      <button id="toggle-hud-btn" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono-tech transition">
+        HUD
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== LEFT TELEMETRY & CONTROLS PANEL ==================== -->
+  <aside id="left-panel" class="absolute top-20 left-3 bottom-3 w-72 sm:w-80 z-30 flex flex-col gap-3 pointer-events-auto transition-transform duration-300">
+
+    <!-- Best Fit Algorithm Weights & Threshold Controls -->
+    <div class="p-3.5 rounded-xl hud-glass flex flex-col gap-2.5">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2">
+        <span class="font-orbitron text-xs font-bold tracking-wider text-[#00f3ff]">BEST FIT ENGINE WEIGHTS</span>
+        <span class="text-[10px] font-mono-tech text-emerald-400">AUTO-RE-TETHER: ON</span>
+      </div>
+
+      <!-- w_affinity -->
+      <div>
+        <div class="flex justify-between text-[11px] font-mono-tech mb-1">
+          <span class="text-slate-300">w_α (Cosine Affinity)</span>
+          <span id="val-affinity" class="text-[#00f3ff] font-bold">0.45</span>
+        </div>
+        <input id="slider-affinity" type="range" min="0.05" max="0.90" step="0.05" value="0.45" />
+      </div>
+
+      <!-- w_latency -->
+      <div>
+        <div class="flex justify-between text-[11px] font-mono-tech mb-1">
+          <span class="text-slate-300">w_λ (TWI 2D Latency)</span>
+          <span id="val-latency" class="text-[#00ff9d] font-bold">0.35</span>
+        </div>
+        <input id="slider-latency" type="range" min="0.05" max="0.90" step="0.05" value="0.35" />
+      </div>
+
+      <!-- w_headroom -->
+      <div>
+        <div class="flex justify-between text-[11px] font-mono-tech mb-1">
+          <span class="text-slate-300">w_ρ (Node Headroom)</span>
+          <span id="val-headroom" class="text-[#ffb700] font-bold">0.20</span>
+        </div>
+        <input id="slider-headroom" type="range" min="0.05" max="0.90" step="0.05" value="0.20" />
+      </div>
+
+      <!-- Max Latency Threshold -->
+      <div>
+        <div class="flex justify-between text-[11px] font-mono-tech mb-1">
+          <span class="text-slate-300">L_max Threshold (ms)</span>
+          <span id="val-maxlat" class="text-[#ff007f] font-bold">12.0 ms</span>
+        </div>
+        <input id="slider-maxlat" type="range" min="4.0" max="20.0" step="0.5" value="12.0" />
+      </div>
+
+      <!-- Interactive Stress & Chaos Action Buttons -->
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-cpu-spike" class="px-2.5 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-mono-tech text-[11px] font-semibold transition flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(255,183,0,0.12)]">
+          <span>⚡</span> CPU Spike
+        </button>
+        <button id="btn-rogue-uuid" class="px-2.5 py-2 rounded-lg bg-pink-500/15 hover:bg-pink-500/30 border border-pink-500/50 text-pink-300 font-mono-tech text-[11px] font-semibold transition flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(255,0,127,0.15)]">
+          <span>☣</span> Rogue UUID
+        </button>
+        <button id="btn-mirror-failover" class="px-2.5 py-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/30 border border-purple-400/50 text-purple-300 font-mono-tech text-[11px] font-semibold transition flex items-center justify-center gap-1.5">
+          <span>⇄</span> Mirror Failover
+        </button>
+        <button id="btn-reset" class="px-2.5 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-300 font-mono-tech text-[11px] font-semibold transition flex items-center justify-center gap-1.5">
+          <span>↺</span> Reset Matrix
+        </button>
+      </div>
+    </div>
+
+    <!-- Collection Nodes & Mirror Rig Sync Telemetry List -->
+    <div class="p-3.5 rounded-xl hud-glass flex-1 flex flex-col min-h-0">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2">
+        <span class="font-orbitron text-xs font-bold tracking-wider text-[#00f3ff]">COLLECTION NODES (6)</span>
+        <span class="text-[10px] font-mono-tech text-slate-400">CLICK TO INSPECT</span>
+      </div>
+      <div id="node-telemetry-list" class="flex-1 overflow-y-auto space-y-2 pr-1">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ==================== RIGHT ADVISORY STREAM & INSPECTOR PANEL ==================== -->
+  <aside id="right-panel" class="absolute top-20 right-3 bottom-3 w-72 sm:w-80 md:w-96 z-30 flex flex-col gap-3 pointer-events-auto transition-transform duration-300">
+
+    <!-- Selected Entity Inspector -->
+    <div id="inspector-card" class="p-3.5 rounded-xl hud-glass">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2">
+        <span class="font-orbitron text-xs font-bold tracking-wider text-[#00ff9d]">ENTITY &amp; UUID INSPECTOR</span>
+        <span id="inspector-type-badge" class="px-2 py-0.5 rounded text-[10px] font-mono-tech bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+          MATRIX OVERVIEW
+        </span>
+      </div>
+      <div id="inspector-content" class="text-xs font-mono-tech space-y-1.5 text-slate-300">
+        <div class="text-slate-400 text-[11px]">
+          Click any 3D <span class="text-[#00f3ff]">Collection Node</span> or orbiting <span class="text-[#00ff9d]">Buxley Entourage</span> unit to inspect its SHA-256 fingerprint, TWI_2D vector, and Best Fit score.
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1.5 text-center">
+          <div class="p-1.5 rounded bg-slate-900/80 border border-cyan-500/20">
+            <div class="text-[10px] text-slate-400">ACTIVE TETHERS</div>
+            <div id="stat-tethers" class="text-sm font-bold text-[#00f3ff]">14</div>
+          </div>
+          <div class="p-1.5 rounded bg-slate-900/80 border border-emerald-500/20">
+            <div class="text-[10px] text-slate-400">AVG FIT SCORE</div>
+            <div id="stat-avg-score" class="text-sm font-bold text-[#00ff9d]">0.842</div>
+          </div>
+          <div class="p-1.5 rounded bg-slate-900/80 border border-pink-500/20">
+            <div class="text-[10px] text-slate-400">QUARANTINED</div>
+            <div id="stat-quarantine" class="text-sm font-bold text-[#ff007f]">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Best Fit Advisory Directive Stream -->
+    <div class="p-3.5 rounded-xl hud-glass flex-1 flex flex-col min-h-0">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#00f3ff] animate-pulse-fast"></span>
+          <span class="font-orbitron text-xs font-bold tracking-wider text-[#00f3ff]">BEST FIT ADVISORY STREAM</span>
+        </div>
+        <button id="btn-clear-log" class="text-[10px] font-mono-tech text-slate-400 hover:text-cyan-300 transition">
+          CLEAR
+        </button>
+      </div>
+      <div id="advisory-log" class="flex-1 overflow-y-auto space-y-2 pr-1 font-mono-tech text-[11px]">
+        <!-- Directives streamed dynamically -->
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ==================== BOTTOM LEGEND / CAMERA HINT BAR ==================== -->
+  <footer class="hidden lg:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full hud-glass items-center gap-4 text-[11px] font-mono-tech text-slate-300">
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rotate-45 bg-[#00f3ff] inline-block shadow-[0_0_8px_#00f3ff]"></span> Collection Node</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#00ff9d] inline-block shadow-[0_0_8px_#00ff9d]"></span> Buxley Entourage</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 border border-purple-400 bg-purple-500/30 inline-block"></span> Mirror Rig Shadow</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#ff007f] inline-block shadow-[0_0_8px_#ff007f]"></span> Quarantine Zone</span>
+    <span class="text-slate-500">|</span>
+    <span class="text-cyan-300/80">LMB: Orbit • RMB: Pan • Scroll: Zoom</span>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT: ENGINE & 3D VISUALIZATION ==================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // 1. CRYPTOGRAPHIC SHA-256 HELPER (Deterministic Sync + WebCrypto Verify)
+      // -----------------------------------------------------------------------
+      function deterministicSha256Hex(input) {
+        // Fast deterministic 64-char hex fingerprint for synchronous frame ticks
+        let h1 = 0x811c9dc5, h2 = 0x1b873593, h3 = 0x85ebca6b, h4 = 0xc2b2ae35;
+        for (let i = 0; i < input.length; i++) {
+          const ch = input.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 0x01000193);
+          h2 = Math.imul(h2 ^ (ch + i), 0x27d4eb2f);
+          h3 = Math.imul(h3 ^ (ch << 1), 0x165667b1);
+          h4 = Math.imul(h4 ^ (ch >> 1), 0x9e3779b9);
+        }
+        const part = (n) => (n >>> 0).toString(16).padStart(8, "0");
+        return (
+          part(h1) + part(h2) + part(h3) + part(h4) +
+          part(h1 ^ h3) + part(h2 ^ h4) + part(h1 + h2) + part(h3 + h4)
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. DATA STRUCTURES & KENJOE MULTIVERSE TOPOLOGY STATE
+      // -----------------------------------------------------------------------
+      const CAPABILITY_TAGS = ["IO", "DSP", "CRYPTO", "RENDER"];
+      const CAPABILITY_COLORS = {
+        IO: "#00f3ff",
+        DSP: "#00ff9d",
+        CRYPTO: "#ffb700",
+        RENDER: "#d946ef"
+      };
+
+      const QuarantineZone = {
+        x: 0,
+        y: 0.6,
+        z: 18,
+        twi_x: 0,
+        twi_y: 90
+      };
+
+      let state = {
+        nodes: [],
+        entourage: [],
+        mirrorFailoverActive: false,
+        selectedEntity: null, // { type: 'node' | 'entourage', id: string }
+        tick: 0,
+        weights: {
+          w_affinity: 0.45,
+          w_latency: 0.35,
+          w_headroom: 0.20,
+          max_latency_ms: 12.0,
+          retether_delta_threshold: 0.14,
+          cooldown_seconds: 2.5
+        }
+      };
+
+      function createInitialTopology() {
+        const nodeSpecs = [
+          { id: "CN-01", twi_x: -55, twi_y: -45, pos: [-11, 3.2, -9],  demand: [0.95, 0.20, 0.30, 0.15], cpu: 0.32, ram: 0.38, maxEnt: 4 },
+          { id: "CN-02", twi_x:  55, twi_y: -45, pos: [ 11, 3.2, -9],  demand: [0.25, 0.92, 0.20, 0.35], cpu: 0.28, ram: 0.31, maxEnt: 4 },
+          { id: "CN-03", twi_x:   0, twi_y: -15, pos: [  0, 3.8, -3],  demand: [0.35, 0.30, 0.95, 0.25], cpu: 0.41, ram: 0.44, maxEnt: 4 },
+          { id: "CN-04", twi_x: -60, twi_y:  30, pos: [-12, 3.2,  6],  demand: [0.20, 0.35, 0.25, 0.96], cpu: 0.36, ram: 0.40, maxEnt: 4 },
+          { id: "CN-05", twi_x:  60, twi_y:  30, pos: [ 12, 3.2,  6],  demand: [0.85, 0.45, 0.40, 0.20], cpu: 0.25, ram: 0.29, maxEnt: 4 },
+          { id: "CN-06", twi_x:   0, twi_y:  45, pos: [  0, 3.4,  9],  demand: [0.30, 0.80, 0.55, 0.65], cpu: 0.30, ram: 0.34, maxEnt: 4 }
+        ];
+
+        state.nodes = nodeSpecs.map((spec, idx) => {
+          const uuid = `kj-node-v2-${deterministicSha256Hex("NODE_SEED_" + spec.id).slice(0, 12)}`;
+          const hash = deterministicSha256Hex(`KENJOE_MV_V2:${uuid}`);
+          return {
+            node_id: spec.id,
+            uuid,
+            verified_hash: hash,
+            valid: true,
+            twi_x: spec.twi_x,
+            twi_y: spec.twi_y,
+            worldPos: new THREE.Vector3(...spec.pos),
+            mirrorOffset: new THREE.Vector3(spec.pos[0] * 1.18, spec.pos[1] + 2.6, spec.pos[2] - 2.2),
+            demand_vector: spec.demand,
+            cpu_load: spec.cpu,
+            ram_load: spec.ram,
+            max_entourage: spec.maxEnt,
+            attached_entourage: [],
+            mirror_rig_id: `MR-SYNC-0${idx + 1}`,
+            spikeTimer: 0
+          };
+        });
+
+        const entourageSpecs = [
+          { id: "BX-01", cap: [0.95, 0.15, 0.20, 0.10], tag: "IO",     baseLat: 1.4 },
+          { id: "BX-02", cap: [0.90, 0.25, 0.25, 0.15], tag: "IO",     baseLat: 1.8 },
+          { id: "BX-03", cap: [0.15, 0.96, 0.15, 0.25], tag: "DSP",    baseLat: 1.5 },
+          { id: "BX-04", cap: [0.25, 0.90, 0.20, 0.30], tag: "DSP",    baseLat: 1.9 },
+          { id: "BX-05", cap: [0.20, 0.20, 0.96, 0.15], tag: "CRYPTO", baseLat: 1.2 },
+          { id: "BX-06", cap: [0.30, 0.25, 0.92, 0.20], tag: "CRYPTO", baseLat: 1.6 },
+          { id: "BX-07", cap: [0.15, 0.25, 0.15, 0.97], tag: "RENDER", baseLat: 1.7 },
+          { id: "BX-08", cap: [0.20, 0.35, 0.20, 0.91], tag: "RENDER", baseLat: 2.0 },
+          { id: "BX-09", cap: [0.88, 0.35, 0.30, 0.20], tag: "IO",     baseLat: 1.6 },
+          { id: "BX-10", cap: [0.30, 0.85, 0.35, 0.25], tag: "DSP",    baseLat: 1.7 },
+          { id: "BX-11", cap: [0.25, 0.30, 0.89, 0.30], tag: "CRYPTO", baseLat: 1.5 },
+          { id: "BX-12", cap: [0.20, 0.40, 0.25, 0.88], tag: "RENDER", baseLat: 1.8 },
+          { id: "BX-13", cap: [0.82, 0.50, 0.35, 0.20], tag: "IO",     baseLat: 2.1 },
+          { id: "BX-14", cap: [0.30, 0.78, 0.50, 0.60], tag: "DSP",    baseLat: 1.9 }
+        ];
+
+        state.entourage = entourageSpecs.map((spec, idx) => {
+          const uuid = `kj-ent-v2-${deterministicSha256Hex("ENT_SEED_" + spec.id).slice(0, 12)}`;
+          const validHash = deterministicSha256Hex(`KENJOE_MV_V2:${uuid}`);
+          return {
+            unit_id: spec.id,
+            uuid,
+            verified_hash: validHash,
+            rogue: false,
+            quarantined: false,
+            tag: spec.tag,
+            capability_vector: spec.cap,
+            base_latency_ms: spec.baseLat,
+            twi_x: 0,
+            twi_y: 0,
+            current_node_id: null,
+            last_score: 0,
+            last_latency: spec.baseLat,
+            last_tether_ts: 0,
+            orbitAngle: (idx / entourageSpecs.length) * Math.PI * 2,
+            orbitRadius: 1.55 + (idx % 3) * 0.35,
+            orbitSpeed: 1.1 + (idx % 4) * 0.25,
+            orbitInclination: ((idx % 3) - 1) * 0.35,
+            // Bezier flight animation state
+            worldPos: new THREE.Vector3((Math.random() - 0.5) * 14, 6, (Math.random() - 0.5) * 14),
+            flight: null // { startPos, ctrlPos, targetNodeId, progress, duration }
+          };
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. BEST FIT ROUTING ENGINE & MULTIVERSE VALIDATOR (JS PORT)
+      // -----------------------------------------------------------------------
+      class BestFitRoutingEngine {
+        static verifyNode(node) {
+          const expected = deterministicSha256Hex(`KENJOE_MV_V2:${node.uuid}`);
+          return node.uuid.startsWith("kj-node-v2-") && node.verified_hash === expected && node.valid;
+        }
+
+        static verifyEntourage(unit) {
+          if (unit.rogue) return false;
+          const expected = deterministicSha256Hex(`KENJOE_MV_V2:${unit.uuid}`);
+          return unit.uuid.startsWith("kj-ent-v2-") && unit.verified_hash === expected;
+        }
+
+        static cosineAffinity(demand, capability) {
+          let dot = 0, magD = 0, magC = 0;
+          for (let i = 0; i < 4; i++) {
+            dot += demand[i] * capability[i];
+            magD += demand[i] * demand[i];
+            magC += capability[i] * capability[i];
+          }
+          if (magD === 0 || magC === 0) return 0;
+          return dot / (Math.sqrt(magD) * Math.sqrt(magC));
+        }
+
+        static nodeHeadroom(node) {
+          return Math.max(0, 1.0 - (0.6 * node.cpu_load + 0.4 * node.ram_load));
+        }
+
+        static effectiveLatencyMs(node, unit) {
+          const dist = Math.hypot(node.twi_x - unit.twi_x, node.twi_y - unit.twi_y);
+          return unit.base_latency_ms + dist * 0.045;
+        }
+
+        static scorePair(node, unit, ignoreSelfSlot = false) {
+          const w = state.weights;
+          const latency = this.effectiveLatencyMs(node, unit);
+          if (latency > w.max_latency_ms) {
+            return { score: -1, latency };
+          }
+
+          const activeCount =
+            node.attached_entourage.length -
+            (ignoreSelfSlot && node.attached_entourage.includes(unit.unit_id) ? 1 : 0);
+
+          if (activeCount >= node.max_entourage) {
+            return { score: -1, latency };
+          }
+
+          const affinity = this.cosineAffinity(node.demand_vector, unit.capability_vector);
+          const latencyScore = Math.max(0, 1.0 - latency / w.max_latency_ms);
+          const headroomScore = this.nodeHeadroom(node);
+
+          const loadRatio = activeCount / Math.max(1, node.max_entourage);
+          const crowdingPenalty = 0.15 * (loadRatio * loadRatio);
+
+          const composite =
+            w.w_affinity * affinity +
+            w.w_latency * latencyScore +
+            w.w_headroom * headroomScore -
+            crowdingPenalty;
+
+          return {
+            score: Number(Math.max(0, composite).toFixed(4)),
+            latency: Number(latency.toFixed(2))
+          };
+        }
+
+        static evaluateTopology(nowSec) {
+          const validNodes = state.nodes.filter((n) => this.verifyNode(n));
+          const nodeMap = new Map(validNodes.map((n) => [n.node_id, n]));
+
+          for (const unit of state.entourage) {
+            // Check Multiverse Validator SHA-256 Chain of Custody
+            if (!this.verifyEntourage(unit)) {
+              if (!unit.quarantined) {
+                if (unit.current_node_id && nodeMap.has(unit.current_node_id)) {
+                  const prevNode = nodeMap.get(unit.current_node_id);
+                  prevNode.attached_entourage = prevNode.attached_entourage.filter((id) => id !== unit.unit_id);
+                }
+                unit.current_node_id = null;
+                unit.quarantined = true;
+                unit.last_score = 0;
+                startBezierFlight(unit, null, true);
+                pushAdvisoryLog({
+                  action: "QUARANTINE",
+                  entourage_id: unit.unit_id,
+                  route: "TWI_2D_QUARANTINE_BUFFER",
+                  score: 0.0,
+                  latency: -1,
+                  reason: `SHA-256 mismatch on ${unit.uuid.slice(0, 18)}... Isolated.`
+                });
+              }
+              continue;
+            }
+
+            const currentNode = unit.current_node_id ? nodeMap.get(unit.current_node_id) : null;
+            const candidates = [];
+
+            for (const node of validNodes) {
+              const isCurrent = node.node_id === unit.current_node_id;
+              const { score, latency } = this.scorePair(node, unit, isCurrent);
+              if (score >= 0) {
+                candidates.push({ score, latency, node });
+              }
+            }
+
+            if (candidates.length === 0) {
+              continue;
+            }
+
+            candidates.sort((a, b) => b.score - a.score);
+            const best = candidates[0];
+
+            // Initial Tether
+            if (!currentNode) {
+              this.bindUnit(unit, best.node, best.score, best.latency, nowSec);
+              startBezierFlight(unit, best.node, false);
+              pushAdvisoryLog({
+                action: "TETHER",
+                entourage_id: unit.unit_id,
+                route: `TWI_2D_${best.node.twi_x}_${best.node.twi_y}_${best.node.node_id}::ENT_${unit.unit_id}`,
+                score: best.score,
+                latency: best.latency,
+                reason: `Initial Best Fit bind [${unit.tag}] -> ${best.node.node_id}`
+              });
+              continue;
+            }
+
+            // Re-Tether Check with Hysteresis & Emergency Evacuation
+            const currentEval = this.scorePair(currentNode, unit, true);
+            const scoreGain = best.score - Math.max(0, currentEval.score);
+            const cooldownOk = nowSec - unit.last_tether_ts >= state.weights.cooldown_seconds;
+            const mustEvacuate =
+              currentEval.score < 0 ||
+              currentEval.latency > state.weights.max_latency_ms ||
+              currentNode.cpu_load > 0.90;
+
+            if (
+              best.node.node_id !== currentNode.node_id &&
+              (mustEvacuate || (scoreGain >= state.weights.retether_delta_threshold && cooldownOk))
+            ) {
+              const oldId = currentNode.node_id;
+              currentNode.attached_entourage = currentNode.attached_entourage.filter((id) => id !== unit.unit_id);
+              this.bindUnit(unit, best.node, best.score, best.latency, nowSec);
+              startBezierFlight(unit, best.node, false);
+
+              pushAdvisoryLog({
+                action: "RE_TETHER",
+                entourage_id: unit.unit_id,
+                route: `${oldId} ➔ ${best.node.node_id}::ENT_${unit.unit_id}`,
+                score: best.score,
+                latency: best.latency,
+                reason: mustEvacuate
+                  ? `Evacuated overloaded ${oldId} (CPU ${(currentNode.cpu_load * 100).toFixed(0)}%)`
+                  : `Score gain +${scoreGain.toFixed(3)} exceeded hysteresis`
+              });
+            } else {
+              unit.last_score = Math.max(0, currentEval.score);
+              unit.last_latency = currentEval.latency;
+            }
+          }
+        }
+
+        static bindUnit(unit, targetNode, score, latency, nowSec) {
+          if (!targetNode.attached_entourage.includes(unit.unit_id)) {
+            targetNode.attached_entourage.push(unit.unit_id);
+          }
+          unit.current_node_id = targetNode.node_id;
+          unit.twi_x = targetNode.twi_x;
+          unit.twi_y = targetNode.twi_y;
+          unit.last_score = score;
+          unit.last_latency = latency;
+          unit.last_tether_ts = nowSec;
+          unit.quarantined = false;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. THREE.JS 3D SCENE SETUP & SCI-FI VISUALS
+      // -----------------------------------------------------------------------
+      const container = document.getElementById("webgl-container");
+      const labelsLayer = document.getElementById("labels-layer");
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x030712);
+      scene.fog = new THREE.FogExp2(0x030712, 0.017);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        250
+      );
+      camera.position.set(0, 21, 31);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.48;
+      controls.minDistance = 8;
+      controls.maxDistance = 65;
+      controls.target.set(0, 2.2, 0);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0x1e293b, 1.8);
+      scene.add(ambientLight);
+
+      const cyanPointLight = new THREE.PointLight(0x00f3ff, 2.4, 65);
+      cyanPointLight.position.set(0, 16, 0);
+      scene.add(cyanPointLight);
+
+      const magentaPointLight = new THREE.PointLight(0xff007f, 1.6, 55);
+      magentaPointLight.position.set(-15, 10, 15);
+      scene.add(magentaPointLight);
+
+      // TWI 2D Spatial Grid Plane
+      const gridHelper = new THREE.GridHelper(44, 22, 0x00f3ff, 0x0b2942);
+      gridHelper.position.y = 0;
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.55;
+      scene.add(gridHelper);
+
+      // Subtle glowing base plane beneath grid
+      const planeGeo = new THREE.PlaneGeometry(44, 44);
+      const planeMat = new THREE.MeshBasicMaterial({
+        color: 0x041224,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide
+      });
+      const basePlane = new THREE.Mesh(planeGeo, planeMat);
+      basePlane.rotation.x = -Math.PI / 2;
+      basePlane.position.y = -0.05;
+      scene.add(basePlane);
+
+      // Animated Radar Scan Ring on TWI 2D Plane
+      const scanRingGeo = new THREE.RingGeometry(0.2, 0.45, 64);
+      const scanRingMat = new THREE.MeshBasicMaterial({
+        color: 0x00f3ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.5
+      });
+      const scanRing = new THREE.Mesh(scanRingGeo, scanRingMat);
+      scanRing.rotation.x = -Math.PI / 2;
+      scanRing.position.y = 0.04;
+      scene.add(scanRing);
+
+      // Quarantine Buffer Zone Visual (Front-Center Red/Pink Containment Ring)
+      const qGroup = new THREE.Group();
+      qGroup.position.set(QuarantineZone.x, 0.08, QuarantineZone.z);
+      const qRingGeo = new THREE.RingGeometry(2.1, 2.45, 48);
+      const qRingMat = new THREE.MeshBasicMaterial({
+        color: 0xff007f,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.75
+      });
+      const qRing = new THREE.Mesh(qRingGeo, qRingMat);
+      qRing.rotation.x = -Math.PI / 2;
+      qGroup.add(qRing);
+
+      const qInnerGeo = new THREE.CircleGeometry(2.1, 32);
+      const qInnerMat = new THREE.MeshBasicMaterial({
+        color: 0xff007f,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide
+      });
+      const qInner = new THREE.Mesh(qInnerGeo, qInnerMat);
+      qInner.rotation.x = -Math.PI / 2;
+      qGroup.add(qInner);
+      scene.add(qGroup);
+
+      // Ambient Particle Starfield
+      const starGeo = new THREE.BufferGeometry();
+      const starCount = 450;
+      const starPositions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount * 3; i += 3) {
+        starPositions[i] = (Math.random() - 0.5) * 90;
+        starPositions[i + 1] = Math.random() * 35 + 1;
+        starPositions[i + 2] = (Math.random() - 0.5) * 90;
+      }
+      starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0x00f3ff,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.45
+      });
+      scene.add(new THREE.Points(starGeo, starMat));
+
+      // Maps for 3D Meshes & Labels
+      const nodeMeshes = new Map();
+      const entourageMeshes = new Map();
+      const labelElements = new Map();
+      const clickableObjects = [];
+
+      // Create Quarantine Zone Label
+      const qLabel = document.createElement("div");
+      qLabel.className = "world-label font-mono-tech text-[10px] px-2 py-0.5 rounded bg-pink-950/80 border border-pink-500/60 text-pink-300";
+      qLabel.innerHTML = "☣ QUARANTINE BUFFER [TWI_2D_0_90]";
+      labelsLayer.appendChild(qLabel);
+
+      function build3DEntities() {
+        // Clear previous if rebuilding
+        nodeMeshes.forEach((obj) => scene.remove(obj.group));
+        entourageMeshes.forEach((obj) => {
+          scene.remove(obj.mesh);
+          scene.remove(obj.tetherLine);
+          if (obj.arcLine) scene.remove(obj.arcLine);
+        });
+        nodeMeshes.clear();
+        entourageMeshes.clear();
+        clickableObjects.length = 0;
+        labelsLayer.innerHTML = "";
+        labelsLayer.appendChild(qLabel);
+        labelElements.clear();
+
+        // 1. Build Primary Collection Nodes + Mirror Rig Shadows
+        state.nodes.forEach((node) => {
+          const group = new THREE.Group();
+
+          // Core Glowing Octahedron
+          const coreGeo = new THREE.OctahedronGeometry(0.85, 0);
+          const coreMat = new THREE.MeshStandardMaterial({
+            color: 0x00f3ff,
+            emissive: 0x0088aa,
+            emissiveIntensity: 0.85,
+            roughness: 0.2,
+            metalness: 0.8,
+            wireframe: false
+          });
+          const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+          coreMesh.userData = { entityType: "node", id: node.node_id };
+          group.add(coreMesh);
+          clickableObjects.push(coreMesh);
+
+          // Outer Wireframe Cage
+          const wireGeo = new THREE.IcosahedronGeometry(1.15, 0);
+          const wireMat = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.35
+          });
+          const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+          group.add(wireMesh);
+
+          // CPU/RAM Headroom Ring Gauge on Horizontal Plane
+          const ringGeo = new THREE.RingGeometry(1.32, 1.48, 36);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0x00ff9d,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.75
+          });
+          const headroomRing = new THREE.Mesh(ringGeo, ringMat);
+          headroomRing.rotation.x = -Math.PI / 2;
+          group.add(headroomRing);
+
+          // Vertical Drop Line to TWI 2D Grid Plane
+          const dropGeo = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, -node.worldPos.y, 0)
+          ]);
+          const dropMat = new THREE.LineBasicMaterial({
+            color: 0x00f3ff,
+            transparent: true,
+            opacity: 0.28
+          });
+          const dropLine = new THREE.Line(dropGeo, dropMat);
+          group.add(dropLine);
+
+          // Ground Anchor Dot on TWI 2D Grid
+          const anchorGeo = new THREE.CircleGeometry(0.28, 16);
+          const anchorMat = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.7
+          });
+          const anchorMesh = new THREE.Mesh(anchorGeo, anchorMat);
+          anchorMesh.rotation.x = -Math.PI / 2;
+          anchorMesh.position.y = -node.worldPos.y + 0.03;
+          group.add(anchorMesh);
+
+          group.position.copy(node.worldPos);
+          scene.add(group);
+
+          // Mirror Rig Ghost Node
+          const mirrorGeo = new THREE.OctahedronGeometry(0.55, 0);
+          const mirrorMat = new THREE.MeshBasicMaterial({
+            color: 0xa855f7,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.65
+          });
+          const mirrorMesh = new THREE.Mesh(mirrorGeo, mirrorMat);
+          mirrorMesh.position.copy(node.mirrorOffset);
+          scene.add(mirrorMesh);
+
+          // Pulsing Sync Beam between Collection Node & Mirror Rig
+          const syncGeo = new THREE.BufferGeometry().setFromPoints([
+            node.worldPos.clone(),
+            node.mirrorOffset.clone()
+          ]);
+          const syncMat = new THREE.LineDashedMaterial({
+            color: 0xd946ef,
+            dashSize: 0.4,
+            gapSize: 0.25,
+            transparent: true,
+            opacity: 0.65
+          });
+          const syncBeam = new THREE.Line(syncGeo, syncMat);
+          syncBeam.computeLineDistances();
+          scene.add(syncBeam);
+
+          nodeMeshes.set(node.node_id, {
+            group,
+            coreMesh,
+            wireMesh,
+            headroomRing,
+            mirrorMesh,
+            syncBeam
+          });
+
+          // Floating 2D Label
+          const lbl = document.createElement("div");
+          lbl.className = "world-label font-mono-tech text-[10px] px-2 py-0.5 rounded bg-slate-950/80 border border-cyan-400/50 text-cyan-200 shadow-[0_0_10px_rgba(0,243,255,0.2)]";
+          lbl.innerHTML = `<span class="font-bold text-[#00f3ff]">${node.node_id}</span> <span class="text-slate-400">[${node.twi_x},${node.twi_y}]</span>`;
+          labelsLayer.appendChild(lbl);
+          labelElements.set(`node_${node.node_id}`, lbl);
+        });
+
+        // 2. Build Buxley Entourage Micro-Nodes
+        state.entourage.forEach((unit) => {
+          const hexColor = CAPABILITY_COLORS[unit.tag] || "#00ff9d";
+          const colorInt = new THREE.Color(hexColor);
+
+          const geo = new THREE.SphereGeometry(0.32, 16, 16);
+          const mat = new THREE.MeshStandardMaterial({
+            color: colorInt,
+            emissive: colorInt,
+            emissiveIntensity: 0.85,
+            roughness: 0.25
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.userData = { entityType: "entourage", id: unit.unit_id };
+          mesh.position.copy(unit.worldPos);
+          scene.add(mesh);
+          clickableObjects.push(mesh);
+
+          // Active Tether Line to Parent Collection Node
+          const tetherGeo = new THREE.BufferGeometry().setFromPoints([
+            unit.worldPos.clone(),
+            unit.worldPos.clone()
+          ]);
+          const tetherMat = new THREE.LineBasicMaterial({
+            color: colorInt,
+            transparent: true,
+            opacity: 0.65
+          });
+          const tetherLine = new THREE.Line(tetherGeo, tetherMat);
+          scene.add(tetherLine);
+
+          entourageMeshes.set(unit.unit_id, {
+            mesh,
+            tetherLine,
+            arcLine: null
+          });
+
+          // Floating Micro-Label
+          const lbl = document.createElement("div");
+          lbl.className = "world-label font-mono-tech text-[9px] px-1.5 py-0.2 rounded bg-slate-950/75 border border-emerald-400/40 text-emerald-200";
+          lbl.innerHTML = `::${unit.unit_id} <span style="color:${hexColor}">[${unit.tag}]</span>`;
+          labelsLayer.appendChild(lbl);
+          labelElements.set(`ent_${unit.unit_id}`, lbl);
+        });
+      }
+
+      // Trigger Smooth Curved Bezier Re-Tethering Flight Arc
+      function startBezierFlight(unit, targetNode, toQuarantine = false) {
+        const startPos = unit.worldPos.clone();
+        const endPos = toQuarantine
+          ? new THREE.Vector3(
+              QuarantineZone.x + (Math.random() - 0.5) * 2.2,
+              1.1,
+              QuarantineZone.z + (Math.random() - 0.5) * 2.2
+            )
+          : targetNode.worldPos.clone().add(new THREE.Vector3(unit.orbitRadius, 0.4, 0));
+
+        const midPos = startPos.clone().lerp(endPos, 0.5);
+        midPos.y += 4.5; // High parabolic arc over the TWI grid
+
+        // Create temporary glowing Bezier trajectory trail
+        const entObj = entourageMeshes.get(unit.unit_id);
+        if (entObj) {
+          if (entObj.arcLine) {
+            scene.remove(entObj.arcLine);
+          }
+          const curve = new THREE.QuadraticBezierCurve3(startPos, midPos, endPos);
+          const points = curve.getPoints(28);
+          const arcGeo = new THREE.BufferGeometry().setFromPoints(points);
+          const arcMat = new THREE.LineBasicMaterial({
+            color: toQuarantine ? 0xff007f : 0x00ff9d,
+            transparent: true,
+            opacity: 0.9
+          });
+          const arcLine = new THREE.Line(arcGeo, arcMat);
+          scene.add(arcLine);
+          entObj.arcLine = arcLine;
+        }
+
+        unit.flight = {
+          startPos,
+          ctrlPos: midPos,
+          endPos,
+          targetNodeId: targetNode ? targetNode.node_id : null,
+          toQuarantine,
+          progress: 0,
+          duration: 0.85
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. RAYCASTING / CLICK SELECTION FOR 3D ENTITIES
+      // -----------------------------------------------------------------------
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener("pointerup", (e) => {
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist > 6) return; // Ignore camera orbit drags
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const intersects = raycaster.intersectObjects(clickableObjects, false);
+        if (intersects.length > 0) {
+          const { entityType, id } = intersects[0].object.userData;
+          selectEntity(entityType, id);
+        }
+      });
+
+      function selectEntity(type, id) {
+        state.selectedEntity = { type, id };
+        updateInspectorPanel();
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. HUD UI UPDATES & INTERACTIVE CONTROLS
+      // -----------------------------------------------------------------------
+      const advisoryLogEl = document.getElementById("advisory-log");
+      const nodeListEl = document.getElementById("node-telemetry-list");
+
+      function pushAdvisoryLog({ action, entourage_id, route, score, latency, reason }) {
+        const badgeStyles = {
+          TETHER: "bg-cyan-500/20 text-[#00f3ff] border-cyan-400/40",
+          RE_TETHER: "bg-emerald-500/20 text-[#00ff9d] border-emerald-400/50",
+          QUARANTINE: "bg-pink-500/25 text-[#ff007f] border-pink-500/60",
+          HOLD: "bg-slate-700/40 text-slate-300 border-slate-500/40"
+        };
+
+        const item = document.createElement("div");
+        item.className = "p-2 rounded-lg bg-slate-900/75 border border-cyan-500/20 hover:border-cyan-400/50 transition";
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold border ${badgeStyles[action] || badgeStyles.HOLD}">
+              ${action}
+            </span>
+            <span class="text-[10px] text-slate-400">
+              ${latency >= 0 ? `S:${score.toFixed(3)} • ${latency}ms` : "UNVERIFIED"}
+            </span>
+          </div>
+          <div class="text-cyan-200 font-semibold truncate">${route}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">${reason}</div>
+        `;
+        advisoryLogEl.prepend(item);
+
+        // Keep max 35 log entries for smooth DOM performance
+        while (advisoryLogEl.children.length > 35) {
+          advisoryLogEl.removeChild(advisoryLogEl.lastChild);
+        }
+      }
+
+      function renderNodeTelemetryList() {
+        nodeListEl.innerHTML = state.nodes
+          .map((node) => {
+            const cpuPct = Math.round(node.cpu_load * 100);
+            const headroomPct = Math.round(BestFitRoutingEngine.nodeHeadroom(node) * 100);
+            const isOverloaded = cpuPct >= 88;
+            const isSelected =
+              state.selectedEntity &&
+              state.selectedEntity.type === "node" &&
+              state.selectedEntity.id === node.node_id;
+
+            const barColor = isOverloaded
+              ? "bg-[#ff007f] shadow-[0_0_8px_#ff007f]"
+              : cpuPct > 65
+              ? "bg-[#ffb700]"
+              : "bg-[#00f3ff]";
+
+            return `
+              <div data-node-id="${node.node_id}" class="node-card cursor-pointer p-2.5 rounded-lg bg-slate-900/75 border ${
+                isSelected ? "border-[#00f3ff] bg-cyan-950/35" : "border-cyan-500/20 hover:border-cyan-400/45"
+              } transition">
+                <div class="flex items-center justify-between text-xs font-mono-tech mb-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full ${isOverloaded ? "bg-[#ff007f] animate-ping" : "bg-[#00ff9d]"}"></span>
+                    <span class="font-bold text-cyan-200">${node.node_id}</span>
+                    <span class="text-[10px] text-slate-400">(${node.twi_x}, ${node.twi_y})</span>
+                  </div>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-300 border border-purple-400/30">
+                    ${node.mirror_rig_id}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between text-[10px] font-mono-tech text-slate-400 mb-1">
+                  <span>CPU: <strong class="${isOverloaded ? "text-[#ff007f]" : "text-slate-200"}">${cpuPct}%</strong></span>
+                  <span>HDRM: <strong class="text-[#00ff9d]">${headroomPct}%</strong></span>
+                  <span>ENT: <strong class="text-[#00f3ff]">${node.attached_entourage.length}/${node.max_entourage}</strong></span>
+                </div>
+
+                <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full ${barColor} transition-all duration-300" style="width: ${cpuPct}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        // Attach click listeners to cards
+        nodeListEl.querySelectorAll(".node-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            selectEntity("node", card.getAttribute("data-node-id"));
+          });
+        });
+      }
+
+      function updateInspectorPanel() {
+        const badgeEl = document.getElementById("inspector-type-badge");
+        const contentEl = document.getElementById("inspector-content");
+
+        const activeTethers = state.entourage.filter((u) => !u.quarantined && u.current_node_id).length;
+        const quarantinedCount = state.entourage.filter((u) => u.quarantined).length;
+        const validUnits = state.entourage.filter((u) => !u.quarantined);
+        const avgScore =
+          validUnits.length > 0
+            ? validUnits.reduce((acc, u) => acc + u.last_score, 0) / validUnits.length
+            : 0;
+
+        document.getElementById("validator-count").textContent = `${
+          state.nodes.length + validUnits.length
+        }/${state.nodes.length + state.entourage.length} VERIFIED`;
+
+        if (!state.selectedEntity) {
+          badgeEl.textContent = "MATRIX OVERVIEW";
+          contentEl.innerHTML = `
+            <div class="text-slate-400 text-[11px]">
+              Click any 3D <span class="text-[#00f3ff]">Collection Node</span> or orbiting <span class="text-[#00ff9d]">Buxley Entourage</span> unit to inspect its SHA-256 fingerprint, TWI_2D vector, and Best Fit score.
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-1.5 text-center">
+              <div class="p-1.5 rounded bg-slate-900/80 border border-cyan-500/20">
+                <div class="text-[10px] text-slate-400">ACTIVE TETHERS</div>
+                <div class="text-sm font-bold text-[#00f3ff]">${activeTethers}</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-900/80 border border-emerald-500/20">
+                <div class="text-[10px] text-slate-400">AVG FIT SCORE</div>
+                <div class="text-sm font-bold text-[#00ff9d]">${avgScore.toFixed(3)}</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-900/80 border border-pink-500/20">
+                <div class="text-[10px] text-slate-400">QUARANTINED</div>
+                <div class="text-sm font-bold text-[#ff007f]">${quarantinedCount}</div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.selectedEntity.type === "node") {
+          const node = state.nodes.find((n) => n.node_id === state.selectedEntity.id);
+          if (!node) return;
+          badgeEl.textContent = `COLLECTION NODE // ${node.node_id}`;
+          contentEl.innerHTML = `
+            <div class="space-y-1 text-[11px]">
+              <div class="flex justify-between"><span class="text-slate-400">TWI_2D Coord:</span><span class="text-[#00f3ff]">TWI_2D_${node.twi_x}_${node.twi_y}_${node.node_id}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">UUID:</span><span class="text-slate-200">${node.uuid}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">SHA-256:</span><span class="text-emerald-400">${node.verified_hash.slice(0, 22)}...</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Demand [I/D/C/R]:</span><span class="text-amber-300">[${node.demand_vector.map((v) => v.toFixed(2)).join(", ")}]</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Tethered Fleet:</span><span class="text-[#00ff9d]">${node.attached_entourage.join(", ") || "NONE"}</span></div>
+            </div>
+          `;
+        } else {
+          const unit = state.entourage.find((u) => u.unit_id === state.selectedEntity.id);
+          if (!unit) return;
+          badgeEl.textContent = `ENTOURAGE // ${unit.unit_id}`;
+          contentEl.innerHTML = `
+            <div class="space-y-1 text-[11px]">
+              <div class="flex justify-between"><span class="text-slate-400">Orbital Route:</span><span class="text-[#00ff9d]">${
+                unit.quarantined ? "QUARANTINE_BUFFER" : `${unit.current_node_id}::ENT_${unit.unit_id}`
+              }</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">UUID:</span><span class="${unit.rogue ? "text-[#ff007f]" : "text-slate-200"}">${unit.uuid}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">SHA-256 Status:</span><span class="${
+                unit.rogue ? "text-[#ff007f] font-bold" : "text-emerald-400"
+              }">${unit.rogue ? "INVALID / ROGUE" : "VERIFIED OK"}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Capability [${unit.tag}]:</span><span class="text-cyan-300">[${unit.capability_vector.map((v) => v.toFixed(2)).join(", ")}]</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Best Fit Score:</span><span class="text-[#00f3ff] font-bold">${unit.last_score.toFixed(4)} (${unit.last_latency} ms)</span></div>
+            </div>
+          `;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. SLIDERS & ACTION BUTTON LISTENERS
+      // -----------------------------------------------------------------------
+      const sliderAffinity = document.getElementById("slider-affinity");
+      const sliderLatency = document.getElementById("slider-latency");
+      const sliderHeadroom = document.getElementById("slider-headroom");
+      const sliderMaxLat = document.getElementById("slider-maxlat");
+
+      function syncSliders() {
+        state.weights.w_affinity = parseFloat(sliderAffinity.value);
+        state.weights.w_latency = parseFloat(sliderLatency.value);
+        state.weights.w_headroom = parseFloat(sliderHeadroom.value);
+        state.weights.max_latency_ms = parseFloat(sliderMaxLat.value);
+
+        document.getElementById("val-affinity").textContent = state.weights.w_affinity.toFixed(2);
+        document.getElementById("val-latency").textContent = state.weights.w_latency.toFixed(2);
+        document.getElementById("val-headroom").textContent = state.weights.w_headroom.toFixed(2);
+        document.getElementById("val-maxlat").textContent = `${state.weights.max_latency_ms.toFixed(1)} ms`;
+      }
+
+      [sliderAffinity, sliderLatency, sliderHeadroom, sliderMaxLat].forEach((el) => {
+        el.addEventListener("input", syncSliders);
+      });
+
+      // Action 1: Simulate CPU Spike on a busy Collection Node
+      document.getElementById("btn-cpu-spike").addEventListener("click", () => {
+        const populatedNodes = state.nodes.filter((n) => n.attached_entourage.length > 0 && n.cpu_load < 0.85);
+        const target =
+          populatedNodes.length > 0
+            ? populatedNodes[Math.floor(Math.random() * populatedNodes.length)]
+            : state.nodes[Math.floor(Math.random() * state.nodes.length)];
+
+        target.cpu_load = 0.96;
+        target.ram_load = 0.89;
+        target.spikeTimer = 8.0; // Recovers after 8 seconds
+
+        pushAdvisoryLog({
+          action: "QUARANTINE",
+          entourage_id: target.node_id,
+          route: `ALERT // ${target.node_id} CPU SPIKE (96%)`,
+          score: 0,
+          latency: -1,
+          reason: `Triggering immediate Best Fit evacuation for tethered entourage...`
+        });
+
+        BestFitRoutingEngine.evaluateTopology(performance.now() / 1000);
+        renderNodeTelemetryList();
+        updateInspectorPanel();
+      });
+
+      // Action 2: Inject Rogue UUID into a random Entourage unit
+      document.getElementById("btn-rogue-uuid").addEventListener("click", () => {
+        const cleanUnits = state.entourage.filter((u) => !u.rogue);
+        if (cleanUnits.length === 0) return;
+        const victim = cleanUnits[Math.floor(Math.random() * cleanUnits.length)];
+        victim.rogue = true;
+        victim.verified_hash = "0000_SPOOFED_HASH_TAMPERED_9999";
+
+        BestFitRoutingEngine.evaluateTopology(performance.now() / 1000);
+        renderNodeTelemetryList();
+        updateInspectorPanel();
+      });
+
+      // Action 3: Toggle Mirror Rig CRDT Failover Visualization
+      document.getElementById("btn-mirror-failover").addEventListener("click", () => {
+        state.mirrorFailoverActive = !state.mirrorFailoverActive;
+        const mirrorText = document.getElementById("mirror-status-text");
+        mirrorText.textContent = state.mirrorFailoverActive ? "FAILOVER PROMOTED" : "CRDT SYNC ACTIVE";
+
+        pushAdvisoryLog({
+          action: state.mirrorFailoverActive ? "RE_TETHER" : "TETHER",
+          entourage_id: "MIRROR-RIG",
+          route: state.mirrorFailoverActive
+            ? "MIRROR RIG SHADOWS ➔ MASTER PROMOTION"
+            : "PRIMARY COLLECTION NODES RESTORED",
+          score: 0.99,
+          latency: 0.4,
+          reason: state.mirrorFailoverActive
+            ? "Zero-downtime CRDT state promotion active across all 6 rigs."
+            : "Primary execution zone resumed master telemetry."
+        });
+      });
+
+      // Action 4: Reset Matrix
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        state.selectedEntity = null;
+        state.mirrorFailoverActive = false;
+        document.getElementById("mirror-status-text").textContent = "CRDT SYNC ACTIVE";
+        advisoryLogEl.innerHTML = "";
+        createInitialTopology();
+        build3DEntities();
+        BestFitRoutingEngine.evaluateTopology(performance.now() / 1000);
+        renderNodeTelemetryList();
+        updateInspectorPanel();
+      });
+
+      // Clear Advisory Stream
+      document.getElementById("btn-clear-log").addEventListener("click", () => {
+        advisoryLogEl.innerHTML = "";
+      });
+
+      // Toggle Left/Right Panels for unobstructed 3D inspection
+      let hudVisible = true;
+      document.getElementById("toggle-hud-btn").addEventListener("click", () => {
+        hudVisible = !hudVisible;
+        document.getElementById("left-panel").style.transform = hudVisible ? "translateX(0)" : "translateX(-120%)";
+        document.getElementById("right-panel").style.transform = hudVisible ? "translateX(0)" : "translateX(120%)";
+      });
+
+      // -----------------------------------------------------------------------
+      // 8. MAIN ANIMATION LOOP & 3D-TO-2D HUD PROJECTION
+      // -----------------------------------------------------------------------
+      function projectToScreen(vec3) {
+        const projected = vec3.clone().project(camera);
+        const isBehind = projected.z > 1;
+        const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-(projected.y * 0.5) + 0.5) * window.innerHeight;
+        return { x, y, visible: !isBehind };
+      }
+
+      let lastTime = performance.now();
+      let frameCount = 0;
+      let lastFpsTime = lastTime;
+      let lastEvalTime = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+        const elapsedSec = now / 1000;
+
+        // FPS & Tick Counter
+        frameCount++;
+        state.tick++;
+        if (now - lastFpsTime >= 500) {
+          const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+          document.getElementById("fps-counter").textContent = `${fps} FPS`;
+          document.getElementById("tick-counter").textContent = `T:${String(state.tick).padStart(4, "0")}`;
+          frameCount = 0;
+          lastFpsTime = now;
+        }
+
+        // Expanding Radar Scan Ring on TWI 2D Plane
+        const scanScale = ((elapsedSec * 4.5) % 21) + 0.5;
+        scanRing.scale.set(scanScale, scanScale, 1);
+        scanRing.material.opacity = Math.max(0, 0.45 * (1 - scanScale / 21.5));
+
+        // Quarantine Zone Pulse
+        qRing.rotation.z = elapsedSec * 0.8;
+        qRing.material.opacity = 0.55 + Math.sin(elapsedSec * 4) * 0.25;
+
+        // Periodic Best Fit Topology Evaluation (every 1.2s) & CPU Spike Recovery
+        if (elapsedSec - lastEvalTime >= 1.2) {
+          lastEvalTime = elapsedSec;
+          let uiNeedsRefresh = false;
+
+          state.nodes.forEach((node) => {
+            if (node.spikeTimer > 0) {
+              node.spikeTimer -= 1.2;
+              if (node.spikeTimer <= 0) {
+                node.spikeTimer = 0;
+                node.cpu_load = 0.26 + Math.random() * 0.14;
+                node.ram_load = 0.30 + Math.random() * 0.12;
+                uiNeedsRefresh = true;
+              }
+            } else {
+              // Subtle realistic telemetry jitter
+              node.cpu_load = Math.min(0.68, Math.max(0.18, node.cpu_load + (Math.random() - 0.5) * 0.03));
+            }
+          });
+
+          BestFitRoutingEngine.evaluateTopology(elapsedSec);
+          if (uiNeedsRefresh || state.tick % 60 === 0) {
+            renderNodeTelemetryList();
+            updateInspectorPanel();
+          }
+        }
+
+        // Update 3D Collection Nodes & Mirror Rigs
+        state.nodes.forEach((node, i) => {
+          const obj = nodeMeshes.get(node.node_id);
+          if (!obj) return;
+
+          const activePos = state.mirrorFailoverActive ? node.mirrorOffset : node.worldPos;
+          const hoverY = Math.sin(elapsedSec * 2 + i) * 0.18;
+
+          obj.group.position.lerp(
+            new THREE.Vector3(activePos.x, activePos.y + hoverY, activePos.z),
+            0.12
+          );
+          obj.coreMesh.rotation.y += dt * 0.9;
+          obj.wireMesh.rotation.y -= dt * 0.45;
+          obj.wireMesh.rotation.x += dt * 0.3;
+
+          // Color shift if CPU Spiking
+          if (node.cpu_load > 0.88) {
+            obj.coreMesh.material.color.setHex(0xff007f);
+            obj.coreMesh.material.emissive.setHex(0xaa0044);
+            obj.headroomRing.material.color.setHex(0xff007f);
+          } else {
+            obj.coreMesh.material.color.setHex(0x00f3ff);
+            obj.coreMesh.material.emissive.setHex(0x0088aa);
+            obj.headroomRing.material.color.setHex(0x00ff9d);
+          }
+
+          // Mirror Rig Ghost Animation & Sync Beam
+          obj.mirrorMesh.rotation.y -= dt * 1.1;
+          obj.syncBeam.material.opacity = state.mirrorFailoverActive
+            ? 0.95
+            : 0.35 + Math.sin(elapsedSec * 5 + i) * 0.25;
+
+          // Update Projected 2D Label
+          const lbl = labelElements.get(`node_${node.node_id}`);
+          if (lbl) {
+            const screenPos = projectToScreen(
+              obj.group.position.clone().add(new THREE.Vector3(0, 1.55, 0))
+            );
+            lbl.style.left = `${screenPos.x}px`;
+            lbl.style.top = `${screenPos.y}px`;
+            lbl.style.opacity = screenPos.visible ? "1" : "0";
+          }
+        });
+
+        // Update 3D Buxley Entourage Units (Orbital Motion + Bezier Re-Tethering)
+        state.entourage.forEach((unit, idx) => {
+          const obj = entourageMeshes.get(unit.unit_id);
+          if (!obj) return;
+
+          if (unit.flight) {
+            // Animate along Quadratic Bezier Trajectory
+            unit.flight.progress += dt / unit.flight.duration;
+            const t = Math.min(1, unit.flight.progress);
+            const easeT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+            // Update endPos dynamically if flying to an orbiting parent node
+            if (!unit.flight.toQuarantine && unit.flight.targetNodeId) {
+              const targetObj = nodeMeshes.get(unit.flight.targetNodeId);
+              if (targetObj) {
+                unit.orbitAngle += dt * unit.orbitSpeed;
+                unit.flight.endPos.set(
+                  targetObj.group.position.x + Math.cos(unit.orbitAngle) * unit.orbitRadius,
+                  targetObj.group.position.y + Math.sin(unit.orbitAngle * 2) * unit.orbitInclination,
+                  targetObj.group.position.z + Math.sin(unit.orbitAngle) * unit.orbitRadius
+                );
+              }
+            }
+
+            // Quadratic Bezier interpolation: B(t) = (1-t)^2 P0 + 2(1-t)t P1 + t^2 P2
+            const invT = 1 - easeT;
+            unit.worldPos.set(
+              invT * invT * unit.flight.startPos.x +
+                2 * invT * easeT * unit.flight.ctrlPos.x +
+                easeT * easeT * unit.flight.endPos.x,
+              invT * invT * unit.flight.startPos.y +
+                2 * invT * easeT * unit.flight.ctrlPos.y +
+                easeT * easeT * unit.flight.endPos.y,
+              invT * invT * unit.flight.startPos.z +
+                2 * invT * easeT * unit.flight.ctrlPos.z +
+                easeT * easeT * unit.flight.endPos.z
+            );
+
+            if (t >= 1) {
+              unit.flight = null;
+              if (obj.arcLine) {
+                scene.remove(obj.arcLine);
+                obj.arcLine = null;
+              }
+            }
+          } else if (unit.quarantined) {
+            // Orbit inside Quarantine Buffer
+            unit.orbitAngle += dt * 1.4;
+            unit.worldPos.set(
+              QuarantineZone.x + Math.cos(unit.orbitAngle + idx) * 1.1,
+              0.85 + Math.sin(elapsedSec * 3 + idx) * 0.15,
+              QuarantineZone.z + Math.sin(unit.orbitAngle + idx) * 1.1
+            );
+            obj.mesh.material.color.setHex(0xff007f);
+            obj.mesh.material.emissive.setHex(0xff007f);
+          } else if (unit.current_node_id) {
+            // Orbit tethered Collection Node
+            const parentObj = nodeMeshes.get(unit.current_node_id);
+            if (parentObj) {
+              unit.orbitAngle += dt * unit.orbitSpeed;
+              unit.worldPos.set(
+                parentObj.group.position.x + Math.cos(unit.orbitAngle) * unit.orbitRadius,
+                parentObj.group.position.y + Math.sin(unit.orbitAngle * 2) * unit.orbitInclination,
+                parentObj.group.position.z + Math.sin(unit.orbitAngle) * unit.orbitRadius
+              );
+            }
+          }
+
+          obj.mesh.position.copy(unit.worldPos);
+
+          // Update Tether Line Geometry
+          const positions = obj.tetherLine.geometry.attributes.position.array;
+          positions[0] = unit.worldPos.x;
+          positions[1] = unit.worldPos.y;
+          positions[2] = unit.worldPos.z;
+
+          if (unit.quarantined) {
+            positions[3] = QuarantineZone.x;
+            positions[4] = 0.1;
+            positions[5] = QuarantineZone.z;
+            obj.tetherLine.material.color.setHex(0xff007f);
+          } else if (unit.current_node_id && nodeMeshes.has(unit.current_node_id)) {
+            const pPos = nodeMeshes.get(unit.current_node_id).group.position;
+            positions[3] = pPos.x;
+            positions[4] = pPos.y;
+            positions[5] = pPos.z;
+          }
+          obj.tetherLine.geometry.attributes.position.needsUpdate = true;
+
+          // Update Micro-Label
+          const lbl = labelElements.get(`ent_${unit.unit_id}`);
+          if (lbl) {
+            const screenPos = projectToScreen(
+              unit.worldPos.clone().add(new THREE.Vector3(0, 0.55, 0))
+            );
+            lbl.style.left = `${screenPos.x}px`;
+            lbl.style.top = `${screenPos.y}px`;
+            lbl.style.opacity = screenPos.visible ? "0.9" : "0";
+          }
+        });
+
+        // Update Quarantine Zone Label
+        const qScreen = projectToScreen(new THREE.Vector3(QuarantineZone.x, 0.4, QuarantineZone.z + 2.6));
+        qLabel.style.left = `${qScreen.x}px`;
+        qLabel.style.top = `${qScreen.y}px`;
+        qLabel.style.opacity = qScreen.visible ? "1" : "0";
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      // Responsive Window Resize Handler
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Boot Sequence on Window Load
+      window.onload = function () {
+        createInitialTopology();
+        build3DEntities();
+        BestFitRoutingEngine.evaluateTopology(performance.now() / 1000);
+        renderNodeTelemetryList();
+        updateInspectorPanel();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform float uTime;
+uniform vec2  uResolution;
+uniform float uBands[32];     // Normalized [0.0 .. 1.0] across 32 ISO bands
+uniform float uRollAngle;   // Normalized camera roll in radians (clamped to +-18 deg)
+uniform float uEnergy;      // Overall normalized beat/transient energy [0.0 .. 1.0]
+
+// Normalized kenjoe_os Palette Tokens (sRGB -> linear-friendly constants)
+const vec3 COL_BG      = vec3(0.0196, 0.0275, 0.0431); // #05070B
+const vec3 COL_CYAN    = vec3(0.0000, 0.8980, 1.0000); // #00E5FF
+const vec3 COL_MAGENTA = vec3(1.0000, 0.0784, 0.5765); // #FF1493
+const vec3 COL_GOLD    = vec3(1.0000, 0.8431, 0.0000); // #FFD700
+
+// Safe 32-band reader with clamped index and normalized [0..1] output
+float bandAt(int idx) {
+  int c = clamp(idx, 0, 31);
+  return clamp(uBands[c], 0.0, 1.0);
+}
+
+// Smoothly interpolates across the 32-band array for continuous spatial waves
+float sampleBandContinuous(float xNorm) {
+  float scaled = clamp(xNorm, 0.0, 1.0) * 31.0;
+  int i0 = int(floor(scaled));
+  int i1 = min(i0 + 1, 31);
+  float frac = fract(scaled);
+  return mix(bandAt(i0), bandAt(i1), smoothstep(0.0, 1.0, frac));
+}
+
+mat2 rot2(float a) {
+  float s = sin(a);
+  float c = cos(a);
+  return mat2(c, -s, s, c);
+}
+
+// ACES Filmic curve for consistent highlight roll-off across modules
+vec3 acesFilmic(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+void main() {
+  // Aspect-corrected normalized coordinates [-1..1] on Y, scaled on X
+  vec2 res = max(uResolution, vec2(1.0));
+  vec2 p = (gl_FragCoord.xy * 2.0 - res) / min(res.x, res.y);
+
+  // Aggregate normalized frequency groups
+  float subBass = 0.0;
+  for (int i = 0; i < 8; i++) subBass += bandAt(i);
+  subBass = clamp(subBass / 8.0, 0.0, 1.0);
+
+  float midRange = 0.0;
+  for (int i = 8; i < 22; i++) midRange += bandAt(i);
+  midRange = clamp(midRange / 14.0, 0.0, 1.0);
+
+  float highRange = 0.0;
+  for (int i = 22; i < 32; i++) highRange += bandAt(i);
+  highRange = clamp(highRange / 10.0, 0.0, 1.0);
+
+  // Clamp roll within +-18 degrees (0.314159 rad) for motion normalization
+  float maxRollRad = radians(18.0);
+  float roll = clamp(uRollAngle, -maxRollRad, maxRollRad) + subBass * 0.06 * sin(uTime * 1.5);
+  vec2 rp = rot2(roll) * p;
+
+  // Spatial coordinate mapped across 0..1 for 32-band wave lookup
+  float specPos = clamp(rp.x * 0.5 + 0.5, 0.0, 1.0);
+  float localBand = sampleBandContinuous(specPos);
+
+  // Harmonic wavefield & toroid-like interference contours
+  float warp = (subBass * 0.45 + clamp(uEnergy, 0.0, 1.0) * 0.25);
+  float waveA = sin(rp.x * 6.0 + uTime * 1.8 + localBand * 4.5 * warp);
+  float waveB = cos(rp.y * 5.0 - uTime * 1.3 + midRange * 3.5);
+  float contour = abs(sin((rp.x * rp.y * 4.0) + waveA * 0.7 + waveB * 0.7));
+  float ridge = smoothstep(0.14, 0.01, contour);
+
+  // Spectrum bar / horizon trace across the lower-mid plane
+  float barTrace = localBand * (0.45 + 0.35 * subBass);
+  float traceLine = smoothstep(0.035, 0.004, abs(rp.y + 0.25 - barTrace));
+
+  // High-frequency crystalline micro-facets
+  float sparkleGrid = pow(max(0.0, sin(rp.x * 28.0 + uTime * 4.0) * cos(rp.y * 28.0 - uTime * 3.2)), 12.0);
+  float sparks = sparkleGrid * highRange * 1.4;
+
+  // Palette blending: Cyan primary, Magenta harmonic accent, Gold peak highlights
+  float paletteMix = clamp(0.5 + 0.5 * sin(rp.x * 2.2 + uTime * 0.7 + midRange * 2.0), 0.0, 1.0);
+  vec3 primaryBeam = mix(COL_CYAN, COL_MAGENTA, paletteMix);
+
+  vec3 color = COL_BG;
+  color += primaryBeam * ridge * (0.45 + 0.55 * midRange);
+  color += COL_CYAN * traceLine * (0.55 + 0.45 * localBand);
+  color += COL_GOLD * sparks;
+
+  // Gold transient flash on strong energy peaks
+  float goldPeak = smoothstep(0.68, 1.0, clamp(uEnergy, 0.0, 1.0) * 0.7 + highRange * 0.5) * ridge;
+  color = mix(color, COL_GOLD, goldPeak * 0.65);
+
+  // Subtle radial vignette to preserve clean framing & UI legibility
+  float dist = length(p * vec2(0.75, 1.0));
+  float vignette = smoothstep(1.45, 0.35, dist);
+  color *= mix(0.65, 1.0, vignette);
+
+  fragColor = vec4(acesFilmic(color), 1.0);
+}
