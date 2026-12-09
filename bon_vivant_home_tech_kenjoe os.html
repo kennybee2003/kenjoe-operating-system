@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bon Vivant Kitchen Organizer — KenJoe OS</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.5rem;
+    }
+
+    header {
+      max-width: 1080px;
+      margin: 0 auto 1.5rem;
+      padding: 1rem 1.25rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .os-badge {
+      font-size: 0.85rem;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem;
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.85rem;
+      color: var(--accent);
+    }
+
+    .item-list {
+      list-style: none;
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .item-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-ok {
+      color: var(--ok);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .status-warn {
+      color: var(--warn);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    input, select, button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.7rem;
+    }
+
+    input, select {
+      background: var(--card);
+      color: var(--text);
+      flex: 1 1 140px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand-title">Bon Vivant Kitchen Organizer</div>
+      <div class="item-meta">Home Tech Node • Local Pantry, Prep & Sensor Sync</div>
+    </div>
+    <div class="os-badge" id="osStatus">KenJoe OS • Node Ready</div>
+  </header>
+
+  <main>
+    <section aria-labelledby="pantryHeading">
+      <h2 id="pantryHeading">Storage Jars & Pantry Zones</h2>
+      <ul class="item-list" id="pantryList">
+        <li class="item-card">
+          <div>
+            <strong>Glass Jar #1 — Espresso Beans</strong>
+            <div class="item-meta">Counter Shelf A • Lid Seal Sensor</div>
+          </div>
+          <span class="status-ok">Sealed</span>
+        </li>
+        <li class="item-card">
+          <div>
+            <strong>Glass Jar #2 — Arborio Rice</strong>
+            <div class="item-meta">Dry Cabinet B • Weight Node</div>
+          </div>
+          <span class="status-warn">Low</span>
+        </li>
+      </ul>
+
+      <form class="controls" id="pantryForm">
+        <input type="text" id="jarName" placeholder="Jar or item name" required />
+        <select id="jarZone">
+          <option value="Counter Shelf A">Counter Shelf A</option>
+          <option value="Dry Cabinet B">Dry Cabinet B</option>
+          <option value="Utensil Drawer">Utensil Drawer</option>
+        </select>
+        <button type="submit">Add Item</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="techHeading">
+      <h2 id="techHeading">Kitchen Tech & Automations</h2>
+      <ul class="item-list" id="techList">
+        <li class="item-card">
+          <div>
+            <strong>Range Hood & Air Sensor</strong>
+            <div class="item-meta">Auto-vent on steam or smoke spike</div>
+          </div>
+          <span class="status-ok">Active</span>
+        </li>
+        <li class="item-card">
+          <div>
+            <strong>Prep Counter Task Light</strong>
+            <div class="item-meta">Warm 2700K evening scene</div>
+          </div>
+          <span class="status-ok">Standby</span>
+        </li>
+      </ul>
+
+      <div class="controls">
+        <button type="button" id="sceneBtn">Toggle Prep Scene</button>
+        <button type="button" id="passkeyBtn">Verify Passkey Node</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const pantryForm = document.getElementById("pantryForm");
+    const pantryList = document.getElementById("pantryList");
+    const sceneBtn = document.getElementById("sceneBtn");
+    const passkeyBtn = document.getElementById("passkeyBtn");
+    const osStatus = document.getElementById("osStatus");
+
+    pantryForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const nameInput = document.getElementById("jarName");
+      const zoneSelect = document.getElementById("jarZone");
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      const li = document.createElement("li");
+      li.className = "item-card";
+      li.innerHTML = `
+        <div>
+          <strong>${name}</strong>
+          <div class="item-meta">${zoneSelect.value} • Manual Entry</div>
+        </div>
+        <span class="status-ok">Stocked</span>
+      `;
+      pantryList.appendChild(li);
+      nameInput.value = "";
+    });
+
+    let prepActive = false;
+    sceneBtn.addEventListener("click", () => {
+      prepActive = !prepActive;
+      osStatus.textContent = prepActive
+        ? "KenJoe OS • Kitchen Prep Scene Active"
+        : "KenJoe OS • Node Ready";
+    });
+
+    passkeyBtn.addEventListener("click", () => {
+      osStatus.textContent = "KenJoe OS • Local Passkey Check OK";
+    });
+  </script>
+</body>
+</html>

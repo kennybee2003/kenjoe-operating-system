@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "status": "rejected",
+  "error_code": "FERVOR_ERR_BOUNDARY_VIOLATION",
+  "request_id": "req-fervor-20261130-003",
+  "source_module": "FERVOR",
+  "target_boundary": "CRUCIBLE_OS_TELEMETRY",
+  "ledger_isolated": true,
+  "reason": "Attempted direct protocol designator override on CRUCIBLE OS outside approved status event contract."
+}

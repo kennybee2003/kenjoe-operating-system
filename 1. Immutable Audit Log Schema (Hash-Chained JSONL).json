@@ -1,0 +1,16 @@
+{
+  "log_version": 1,
+  "seq": 104,
+  "recorded_at_utc": "2026-11-30T07:56:00Z",
+  "event_type": "canary_alert_recorded",
+  "verification_status": "SIGNATURE_VALID",
+  "token_id": "CT-BOOT-02",
+  "build_id": "KJOS-2026.11-REL",
+  "author": "Joe Solares Castaneda Jr.",
+  "source_ip": "203.0.113.42",
+  "user_agent": "KJOS-CanaryClient/1.0",
+  "reported_at_utc": "2026-11-30T07:55:58Z",
+  "payload_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "prev_entry_hash": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
+  "entry_hash": "3c9909afec25354d551dae21590bb26e38d53f2173b8d3dc3eee4c047e7ab1c1"
+}

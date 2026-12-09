@@ -1,0 +1,2240 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Grid Inputter & Art Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          },
+          colors: {
+            cyber: {
+              bg: '#090c10',
+              panel: '#0f141c',
+              surface: '#151c27',
+              border: '#232e3f',
+              cyan: '#00f0ff',
+              amber: '#ffb800',
+              magenta: '#ff2a85',
+              emerald: '#10b981'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & industrial grid styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232e3f;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #33425a;
+    }
+
+    @keyframes blink-insert {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+    @keyframes blink-overwrite {
+      0%, 49% { opacity: 0.92; }
+      50%, 100% { opacity: 0.45; }
+    }
+
+    .cursor-insert {
+      border-left: 3px solid #00f0ff;
+      box-shadow: -2px 0 10px rgba(0, 240, 255, 0.75);
+      animation: blink-insert 1s infinite;
+    }
+
+    .cursor-overwrite {
+      background-color: rgba(255, 184, 0, 0.34);
+      outline: 2px solid #ffb800;
+      box-shadow: 0 0 12px rgba(255, 184, 0, 0.55);
+      color: #ffffff !important;
+      animation: blink-overwrite 1s infinite;
+    }
+
+    .quant-guide-cell {
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.08) 1px, transparent 1px);
+    }
+
+    .ascii-cell {
+      width: 1.05rem;
+      height: 1.45rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      position: relative;
+      transition: background-color 80ms ease;
+    }
+
+    @media (min-width: 640px) {
+      .ascii-cell {
+        width: 1.15rem;
+        height: 1.55rem;
+      }
+    }
+
+    @keyframes cycler-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 133, 0.45); }
+      50% { box-shadow: 0 0 14px 3px rgba(255, 42, 133, 0.75); }
+    }
+
+    .cycler-active-ring {
+      animation: cycler-pulse 0.75s infinite;
+    }
+  </style>
+</head>
+<body class="bg-cyber-bg text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Top Header Bar -->
+  <header class="border-b border-cyber-border bg-cyber-panel/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-400/40 flex items-center justify-center font-mono text-cyan-300 font-bold shadow-[0_0_15px_rgba(0,240,255,0.15)]">
+          &gt;_
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            <span>ASCII GRID INPUTTER</span>
+            <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+              v3.0 CYCLER STUDIO
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            2D Monospace Cursor Engine • Rapid Cycler • Insert/Overwrite • Row/Col Flip • Quantized Step &amp; Block Snap
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btn-undo"
+          type="button"
+          class="px-2.5 py-2 rounded-lg text-xs font-mono font-medium bg-cyber-surface hover:bg-slate-800 text-slate-200 border border-cyber-border rounded-lg transition active:scale-[0.98] disabled:opacity-40"
+          title="Undo (Ctrl+Z)"
+        >
+          UNDO
+        </button>
+        <button
+          id="btn-redo"
+          type="button"
+          class="px-2.5 py-2 rounded-lg text-xs font-mono font-medium bg-cyber-surface hover:bg-slate-800 text-slate-200 border border-cyber-border rounded-lg transition active:scale-[0.98] disabled:opacity-40"
+          title="Redo (Ctrl+Y)"
+        >
+          REDO
+        </button>
+        <button
+          id="btn-load-demo"
+          type="button"
+          class="px-3 py-2 rounded-lg text-xs font-mono font-medium bg-cyber-surface hover:bg-slate-800 text-slate-200 border border-cyber-border rounded-lg transition active:scale-[0.98]"
+          title="Load sample ASCII art into grid"
+        >
+          LOAD DEMO
+        </button>
+        <button
+          id="btn-clear"
+          type="button"
+          class="px-3 py-2 rounded-lg text-xs font-mono font-medium bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 rounded-lg transition active:scale-[0.98]"
+          title="Clear entire grid to spaces"
+        >
+          CLEAR GRID
+        </button>
+        <button
+          id="btn-copy"
+          type="button"
+          class="px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/50 rounded-lg shadow-[0_0_12px_rgba(0,240,255,0.18)] transition active:scale-[0.98]"
+          title="Copy plain text ASCII to clipboard"
+        >
+          COPY ASCII
+        </button>
+        <button
+          id="btn-export"
+          type="button"
+          class="px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 rounded-lg transition active:scale-[0.98]"
+          title="Download plain text .txt file"
+        >
+          EXPORT .TXT
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Message Banner (replaces alert/confirm) -->
+  <div id="toast-banner" class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 pt-2 hidden">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-3 bg-cyber-surface border-cyan-500/40 text-cyan-200">
+      <span id="toast-message">Ready.</span>
+      <button id="toast-close" type="button" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded">✕</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <!-- Left / Top Control Deck -->
+    <aside class="xl:col-span-4 space-y-4">
+      <!-- 0. Rapid Cycler Engine -->
+      <section id="cycler-panel" class="bg-cyber-panel border border-fuchsia-500/35 rounded-2xl p-4 shadow-lg space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-fuchsia-300 font-semibold flex items-center gap-2">
+            <span id="cycler-led" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+            <span>Rapid Cycler Engine</span>
+          </h2>
+          <span id="cycler-status-badge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-cyber-border">
+            IDLE
+          </span>
+        </div>
+
+        <!-- Play/Pause, Rapid Burst & Commit Controls -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="btn-cycler-toggle"
+            type="button"
+            class="py-2.5 px-2.5 rounded-xl font-mono text-xs font-bold bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/50 transition active:scale-[0.98]"
+            title="Start or pause cycler (Alt+C)"
+          >
+            ▶ PLAY / PAUSE
+          </button>
+          <button
+            id="btn-cycler-rapid"
+            type="button"
+            class="py-2.5 px-2.5 rounded-xl font-mono text-xs font-bold bg-cyber-magenta/15 hover:bg-cyber-magenta/25 text-pink-200 border border-pink-400/40 transition active:scale-[0.98]"
+            title="Toggle ultra-fast 20ms rapid strobe burst"
+          >
+            ⚡ RAPID BURST
+          </button>
+          <button
+            id="btn-cycler-commit"
+            type="button"
+            class="py-2.5 px-2.5 rounded-xl font-mono text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 transition active:scale-[0.98]"
+            title="Freeze & commit current cycled state into grid history"
+          >
+            ✓ COMMIT
+          </button>
+        </div>
+
+        <!-- Cycle Mode Selector -->
+        <div>
+          <label class="block text-[11px] font-mono text-slate-400 mb-1">Cycler Mode</label>
+          <div class="grid grid-cols-5 gap-1" id="cycler-mode-group">
+            <button type="button" data-cmode="glyph" class="cmode-btn py-2 px-1 rounded-lg font-mono text-[10px] font-bold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50 transition">
+              GLYPH
+            </button>
+            <button type="button" data-cmode="stamp" class="cmode-btn py-2 px-1 rounded-lg font-mono text-[10px] font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              STAMP
+            </button>
+            <button type="button" data-cmode="region" class="cmode-btn py-2 px-1 rounded-lg font-mono text-[10px] font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              CANVAS
+            </button>
+            <button type="button" data-cmode="spider" class="cmode-btn py-2 px-1 rounded-lg font-mono text-[10px] font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              🕷 SPIDER
+            </button>
+            <button type="button" data-cmode="random" class="cmode-btn py-2 px-1 rounded-lg font-mono text-[10px] font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              🎲 RAND
+            </button>
+          </div>
+        </div>
+
+        <!-- Glyph Set Preset & Custom String -->
+        <div id="glyph-cycler-options" class="space-y-2 bg-cyber-bg/75 p-3 rounded-xl border border-cyber-border">
+          <div class="flex items-center justify-between gap-2">
+            <label for="select-glyph-set" class="text-[11px] font-mono text-slate-400">Glyph Bank</label>
+            <select
+              id="select-glyph-set"
+              class="px-2 py-1 rounded-lg bg-cyber-surface border border-cyber-border font-mono text-xs text-cyan-200 focus:outline-none focus:border-cyan-400"
+            >
+              <option value="symbols">#*+-/|&lt;&gt;~^!?$%&amp;</option>
+              <option value="blocks"> ░▒▓█▄▀■□▪▫</option>
+              <option value="box">─│┌┐└┘├┤┬┴┼═║╔╗╚╝</option>
+              <option value="arrows">←↑→↓↔↕⇐⇑⇒⇓↗↘↙↖</option>
+              <option value="math">+-×÷=≠≈∞∑∏√∂∇∧∨¬</option>
+              <option value="custom">Custom String...</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-custom-glyphs" class="block text-[10px] font-mono text-slate-400 mb-1">
+              Active Cycle Sequence (Editable)
+            </label>
+            <input
+              id="input-custom-glyphs"
+              type="text"
+              value="#@*+=-|/\&lt;&gt;~^"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-cyber-panel border border-cyber-border font-mono text-xs text-amber-200 focus:outline-none focus:border-fuchsia-400"
+            />
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-1.5 text-[11px] font-mono text-fuchsia-200 cursor-pointer">
+                <input id="chk-cycle-input-box" type="checkbox" checked class="w-3.5 h-3.5 accent-fuchsia-400 rounded cursor-pointer" />
+                <span>Cycle Characters in Input Box</span>
+              </label>
+              <select
+                id="select-input-box-op"
+                class="px-2 py-1 rounded bg-cyber-panel border border-cyber-border font-mono text-[11px] text-amber-200 focus:outline-none focus:border-fuchsia-400"
+                title="How characters inside the input box cycle each tick"
+              >
+                <option value="rotate-left">Rotate Left (&lt;&lt;)</option>
+                <option value="rotate-right">Rotate Right (&gt;&gt;)</option>
+                <option value="reverse">Reverse String</option>
+                <option value="mirror">Mirror / Flip Pairs</option>
+                <option value="shuffle">Random Shuffle</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Speed & Oscillation Controls -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <label for="range-cycler-speed" class="text-slate-300">Tick Interval</label>
+            <span id="cycler-speed-label" class="text-fuchsia-300 font-bold">85 ms (~12 Hz)</span>
+          </div>
+          <input
+            id="range-cycler-speed"
+            type="range"
+            min="15"
+            max="400"
+            step="5"
+            value="85"
+            class="w-full accent-fuchsia-400 cursor-pointer"
+          />
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-2 text-xs font-mono text-slate-300 cursor-pointer">
+              <input id="chk-cycler-oscillate" type="checkbox" class="w-4 h-4 accent-fuchsia-400 rounded cursor-pointer" />
+              <span>Ping-Pong / Oscillate</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs font-mono text-slate-300 cursor-pointer">
+              <input id="chk-cycler-quant-block" type="checkbox" class="w-4 h-4 accent-fuchsia-400 rounded cursor-pointer" />
+              <span>Quant Block Target</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1. Cursor Mode & Movement Pad -->
+      <section class="bg-cyber-panel border border-cyber-border rounded-2xl p-4 shadow-lg space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Cursor &amp; Edit Mode
+          </h2>
+          <span id="mode-badge" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/40">
+            INSERT MODE
+          </span>
+        </div>
+
+        <!-- Mode Toggle Switch -->
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-cyber-bg border border-cyber-border">
+          <button
+            id="btn-mode-insert"
+            type="button"
+            class="py-2.5 px-3 rounded-lg text-xs font-mono font-semibold bg-cyan-500/25 text-cyan-200 border border-cyan-400/50 transition flex flex-col items-center gap-0.5"
+          >
+            <span>INSERT (INS)</span>
+            <span class="text-[10px] text-cyan-300/80 font-normal">Shifts right / pulls left</span>
+          </button>
+          <button
+            id="btn-mode-overwrite"
+            type="button"
+            class="py-2.5 px-3 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition flex flex-col items-center gap-0.5"
+          >
+            <span>OVERWRITE (OVR)</span>
+            <span class="text-[10px] text-slate-400 font-normal">Replaces cell in place</span>
+          </button>
+        </div>
+
+        <!-- On-Screen Directional & Key Pad -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
+          <!-- Arrow D-Pad -->
+          <div class="flex flex-col items-center gap-1.5 bg-cyber-bg/70 p-3 rounded-xl border border-cyber-border">
+            <span class="text-[10px] font-mono uppercase text-slate-400 mb-0.5">Nav Pad</span>
+            <button
+              type="button"
+              data-key="ArrowUp"
+              class="key-btn w-12 h-10 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-sm font-bold text-cyan-300 active:scale-95 transition"
+              title="Move Up (Quantized Step)"
+            >
+              ↑
+            </button>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-key="ArrowLeft"
+                class="key-btn w-12 h-10 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-sm font-bold text-cyan-300 active:scale-95 transition"
+                title="Move Left (Quantized Step)"
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                data-key="ArrowDown"
+                class="key-btn w-12 h-10 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-sm font-bold text-cyan-300 active:scale-95 transition"
+                title="Move Down (Quantized Step)"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                data-key="ArrowRight"
+                class="key-btn w-12 h-10 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-sm font-bold text-cyan-300 active:scale-95 transition"
+                title="Move Right (Quantized Step)"
+              >
+                →
+              </button>
+            </div>
+          </div>
+
+          <!-- Editing Keys -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-key="Home"
+              class="key-btn py-2.5 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-slate-200 active:scale-95 transition"
+            >
+              HOME
+            </button>
+            <button
+              type="button"
+              data-key="End"
+              class="key-btn py-2.5 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-slate-200 active:scale-95 transition"
+            >
+              END
+            </button>
+            <button
+              type="button"
+              data-key="PageUp"
+              class="key-btn py-2 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-slate-300 active:scale-95 transition"
+              title="Jump up 4 rows"
+            >
+              PGUP (-4R)
+            </button>
+            <button
+              type="button"
+              data-key="PageDown"
+              class="key-btn py-2 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-slate-300 active:scale-95 transition"
+              title="Jump down 4 rows"
+            >
+              PGDN (+4R)
+            </button>
+            <button
+              type="button"
+              data-key="Tab"
+              class="key-btn py-2.5 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-slate-200 active:scale-95 transition"
+            >
+              TAB (+4)
+            </button>
+            <button
+              type="button"
+              data-key="Enter"
+              class="key-btn py-2.5 px-2 rounded-xl bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs font-semibold text-emerald-300 active:scale-95 transition"
+            >
+              ENTER ↵
+            </button>
+            <button
+              type="button"
+              data-key="Backspace"
+              class="key-btn py-2.5 px-2 rounded-xl bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/30 font-mono text-xs font-semibold text-amber-200 active:scale-95 transition"
+            >
+              BKSP ⌫
+            </button>
+            <button
+              type="button"
+              data-key="Delete"
+              class="key-btn py-2.5 px-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 font-mono text-xs font-semibold text-rose-200 active:scale-95 transition"
+            >
+              DEL ⌦
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Row & Column Flip Controls + Extended Transforms -->
+      <section class="bg-cyber-panel border border-cyber-border rounded-2xl p-4 shadow-lg space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Mirror &amp; Grid Transforms
+          </h2>
+          <span class="text-[11px] font-mono text-fuchsia-300">2D TRANSFORM</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            id="btn-flip-rows"
+            type="button"
+            class="py-3 px-3 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 font-mono text-xs font-semibold transition active:scale-[0.98] flex flex-col items-center gap-1"
+            title="Vertical mirror: reverse row order top-to-bottom"
+          >
+            <span class="text-sm">⇅ ROW FLIP (VERT)</span>
+            <span class="text-[10px] text-fuchsia-300/80 font-normal">Reverse row order</span>
+          </button>
+
+          <button
+            id="btn-flip-cols"
+            type="button"
+            class="py-3 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/40 font-mono text-xs font-semibold transition active:scale-[0.98] flex flex-col items-center gap-1"
+            title="Horizontal mirror: reverse each row left-to-right"
+          >
+            <span class="text-sm">⇄ COL FLIP (HORIZ)</span>
+            <span class="text-[10px] text-cyan-300/80 font-normal">Mirror each row</span>
+          </button>
+        </div>
+
+        <!-- Rotation & Shade Cycle -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="btn-rot-ccw"
+            type="button"
+            class="py-2 px-2 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-[11px] font-semibold text-slate-200 transition"
+            title="Rotate 90° Counter-Clockwise (fitted to grid)"
+          >
+            ↺ ROT 90° CCW
+          </button>
+          <button
+            id="btn-rot-cw"
+            type="button"
+            class="py-2 px-2 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-[11px] font-semibold text-slate-200 transition"
+            title="Rotate 90° Clockwise (fitted to grid)"
+          >
+            ↻ ROT 90° CW
+          </button>
+          <button
+            id="btn-invert-shades"
+            type="button"
+            class="py-2 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 font-mono text-[11px] font-semibold text-amber-200 transition"
+            title="Cycle block shade density / invert characters"
+          >
+            ◐ INVERT SHADE
+          </button>
+        </div>
+
+        <!-- Directional Shift Controls -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-shift="left" class="shift-btn py-1.5 rounded-lg bg-cyber-bg hover:bg-slate-800 border border-cyber-border font-mono text-[11px] text-cyan-200 transition">
+            ← SHIFT
+          </button>
+          <button type="button" data-shift="up" class="shift-btn py-1.5 rounded-lg bg-cyber-bg hover:bg-slate-800 border border-cyber-border font-mono text-[11px] text-cyan-200 transition">
+            ↑ SHIFT
+          </button>
+          <button type="button" data-shift="down" class="shift-btn py-1.5 rounded-lg bg-cyber-bg hover:bg-slate-800 border border-cyber-border font-mono text-[11px] text-cyan-200 transition">
+            ↓ SHIFT
+          </button>
+          <button type="button" data-shift="right" class="shift-btn py-1.5 rounded-lg bg-cyber-bg hover:bg-slate-800 border border-cyber-border font-mono text-[11px] text-cyan-200 transition">
+            → SHIFT
+          </button>
+        </div>
+
+        <label class="flex items-center justify-between gap-2 text-xs font-mono text-slate-300 cursor-pointer">
+          <span>Wrap Grid Edges on Shift</span>
+          <input id="chk-shift-wrap" type="checkbox" checked class="w-4 h-4 accent-cyan-400 rounded cursor-pointer" />
+        </label>
+
+        <!-- Directional Glyph Mirroring Toggle -->
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-cyber-bg/80 border border-cyber-border cursor-pointer">
+          <div>
+            <div class="text-xs font-mono font-semibold text-slate-200">
+              Mirror Directional Glyphs
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Swap <code class="text-cyan-300">/ \ &lt; &gt; ( ) [ ] { } p q b d</code> on col flip
+            </div>
+          </div>
+          <input
+            id="chk-mirror-glyphs"
+            type="checkbox"
+            checked
+            class="w-4 h-4 accent-cyan-400 rounded cursor-pointer"
+          />
+        </label>
+      </section>
+
+      <!-- 3. Quantizer: Step Size & Block Snap -->
+      <section class="bg-cyber-panel border border-cyber-border rounded-2xl p-4 shadow-lg space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Quantizer &amp; Grid Snap
+          </h2>
+          <span id="quant-readout" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+            STEP: 1
+          </span>
+        </div>
+
+        <!-- Quantized Step Selector -->
+        <div>
+          <label class="block text-[11px] font-mono text-slate-400 mb-1.5">
+            Cursor Jump &amp; Snap Step Size
+          </label>
+          <div class="grid grid-cols-4 gap-2" id="quant-step-group">
+            <button type="button" data-step="1" class="quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 transition">
+              1
+            </button>
+            <button type="button" data-step="2" class="quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              2
+            </button>
+            <button type="button" data-step="4" class="quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              4
+            </button>
+            <button type="button" data-step="8" class="quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition">
+              8
+            </button>
+          </div>
+        </div>
+
+        <!-- Quantized Block Fill / Snap Action -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button
+            id="btn-snap-cursor"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border font-mono text-xs font-medium transition active:scale-[0.98]"
+            title="Snap current cursor coordinates to nearest step multiple"
+          >
+            SNAP CURSOR
+          </button>
+          <button
+            id="btn-fill-block"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 font-mono text-xs font-semibold transition active:scale-[0.98]"
+            title="Fill a quantized step × step block at cursor using active brush"
+          >
+            FILL QUANT BLOCK
+          </button>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+          <span class="text-xs font-mono text-slate-300">Show Quantized Grid Overlay</span>
+          <input
+            id="chk-quant-overlay"
+            type="checkbox"
+            checked
+            class="w-4 h-4 accent-emerald-400 rounded cursor-pointer"
+          />
+        </label>
+      </section>
+
+      <!-- 4. Grid Dimensions & Presets -->
+      <section class="bg-cyber-panel border border-cyber-border rounded-2xl p-4 shadow-lg space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Grid Dimensions
+          </h2>
+          <span id="grid-dim-badge" class="text-[11px] font-mono text-slate-300">60 × 20</span>
+        </div>
+
+        <!-- Preset Sizes -->
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-dims="40x16" class="preset-dim-btn py-2 px-2 rounded-lg font-mono text-xs font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border transition">
+            40 × 16
+          </button>
+          <button type="button" data-dims="60x20" class="preset-dim-btn py-2 px-2 rounded-lg font-mono text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition">
+            60 × 20
+          </button>
+          <button type="button" data-dims="80x24" class="preset-dim-btn py-2 px-2 rounded-lg font-mono text-xs font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border transition">
+            80 × 24
+          </button>
+        </div>
+
+        <!-- Custom Width x Height -->
+        <div class="grid grid-cols-5 gap-2 items-end pt-1">
+          <div class="col-span-2">
+            <label for="input-cols" class="block text-[10px] font-mono text-slate-400 mb-1">COLS (10–120)</label>
+            <input
+              id="input-cols"
+              type="number"
+              min="10"
+              max="120"
+              value="60"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-cyber-bg border border-cyber-border font-mono text-xs text-white focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+          <div class="col-span-2">
+            <label for="input-rows" class="block text-[10px] font-mono text-slate-400 mb-1">ROWS (6–50)</label>
+            <input
+              id="input-rows"
+              type="number"
+              min="6"
+              max="50"
+              value="20"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-cyber-bg border border-cyber-border font-mono text-xs text-white focus:outline-none focus:border-cyan-400"
+            />
+          </div>
+          <button
+            id="btn-apply-dims"
+            type="button"
+            class="col-span-1 py-1.5 px-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 font-mono text-xs font-semibold text-cyan-200 transition"
+          >
+            SET
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right / Main Canvas & Palette Area -->
+    <section class="xl:col-span-8 space-y-4">
+      <!-- Live Status Bar -->
+      <div class="bg-cyber-panel border border-cyber-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">POS:</span>
+            <span id="status-pos" class="text-cyan-300 font-bold">COL 00, ROW 00</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">MODE:</span>
+            <span id="status-mode" class="text-cyan-300 font-bold">INSERT</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">GRID:</span>
+            <span id="status-grid" class="text-slate-200 font-semibold">60×20</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">QUANT:</span>
+            <span id="status-quant" class="text-emerald-300 font-semibold">1x</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">BRUSH:</span>
+            <span id="status-brush" class="px-1.5 py-0.5 rounded bg-cyber-surface border border-cyber-border text-amber-300 font-bold">#</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">CYCLER:</span>
+            <span id="status-cycler" class="text-fuchsia-300 font-semibold">OFF</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">CELLS:</span>
+            <span id="status-cells" class="text-emerald-300 font-semibold">0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-stamp-active"
+            type="button"
+            class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/40 font-semibold transition"
+            title="Write active brush character at cursor"
+          >
+            STAMP CHAR
+          </button>
+          <button
+            id="btn-stamp-box"
+            type="button"
+            class="px-2.5 py-1 rounded-lg bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border transition"
+            title="Stamp a compact ASCII box at cursor"
+          >
+            + BOX STAMP
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive 2D Monospace Canvas Container -->
+      <div class="bg-cyber-panel border border-cyber-border rounded-2xl p-3 sm:p-4 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span>Click any cell to position cursor • Type directly to enter ASCII characters</span>
+          </div>
+          <button
+            id="btn-focus-canvas"
+            type="button"
+            class="text-cyan-300 hover:text-cyan-200 underline underline-offset-2"
+          >
+            Focus Input Engine
+          </button>
+        </div>
+
+        <!-- Scrollable Responsive Grid Viewport -->
+        <div
+          id="canvas-viewport"
+          tabindex="0"
+          role="application"
+          aria-label="Interactive ASCII Grid Canvas"
+          class="w-full overflow-auto rounded-xl bg-[#070a0f] border border-cyber-border p-3 sm:p-4 focus:outline-none focus:border-cyan-400/70 shadow-inner"
+        >
+          <div id="ascii-grid" class="inline-block font-mono text-sm sm:text-base leading-none select-none"></div>
+        </div>
+      </div>
+
+      <!-- Quick ASCII Character Palette & Stamps -->
+      <div class="bg-cyber-panel border border-cyber-border rounded-2xl p-4 shadow-lg space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+            Quick ASCII Palette &amp; Stamps
+          </h2>
+          <span class="text-[11px] font-mono text-slate-400">
+            Click glyph to set active brush &amp; type/stamp at cursor
+          </span>
+        </div>
+
+        <div id="palette-grid" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="pt-2 border-t border-cyber-border/70 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-mono text-slate-400 mr-1">STAMPS:</span>
+          <button type="button" data-stamp="banner" class="stamp-btn px-2.5 py-1.5 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs text-cyan-200 transition">
+            [HEADER BANNER]
+          </button>
+          <button type="button" data-stamp="diamond" class="stamp-btn px-2.5 py-1.5 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs text-fuchsia-200 transition">
+            /\&lt;&gt; DIAMOND
+          </button>
+          <button type="button" data-stamp="grid4" class="stamp-btn px-2.5 py-1.5 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs text-emerald-200 transition">
+            +4x4 CROSSHAIR
+          </button>
+          <button type="button" data-stamp="arrow" class="stamp-btn px-2.5 py-1.5 rounded-lg bg-cyber-surface hover:bg-slate-700/80 border border-cyber-border font-mono text-xs text-amber-200 transition">
+            ===&gt; VECTOR ARROW
+          </button>
+          <button type="button" data-stamp="spider" class="stamp-btn px-2.5 py-1.5 rounded-lg bg-fuchsia-950/50 hover:bg-fuchsia-900/60 border border-fuchsia-400/40 font-mono text-xs text-fuchsia-200 transition">
+            🕷 SPIDER
+          </button>
+        </div>
+      </div>
+
+      <!-- Keyboard Shortcuts Reference -->
+      <div class="bg-cyber-panel/80 border border-cyber-border rounded-2xl p-4">
+        <h2 class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold mb-2.5">
+          Keyboard Shortcuts Reference
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono text-slate-300">
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-cyan-300 font-semibold">← ↑ ↓ →</span> : Move cursor by quant step
+          </div>
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-cyan-300 font-semibold">Home / End / PgUp / PgDn</span> : Jump row/col
+          </div>
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-cyan-300 font-semibold">Insert</span> : Toggle INSERT / OVERWRITE
+          </div>
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-fuchsia-300 font-semibold">Alt+C / Space*</span> : Toggle Rapid Cycler
+          </div>
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-emerald-300 font-semibold">Ctrl+Z / Ctrl+Y</span> : Undo / Redo
+          </div>
+          <div class="p-2 rounded-lg bg-cyber-bg/70 border border-cyber-border/70">
+            <span class="text-amber-300 font-semibold">Enter / Tab / Bksp / Del</span> : Edit controls
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // STATE MANAGEMENT
+      // =========================================================================
+      const state = {
+        cols: 60,
+        rows: 20,
+        grid: [], // 2D array: grid[row][col] -> single char string
+        cursorRow: 0,
+        cursorCol: 0,
+        mode: 'INSERT', // 'INSERT' | 'OVERWRITE'
+        quantStep: 1, // 1 | 2 | 4 | 8
+        showQuantOverlay: true,
+        mirrorGlyphs: true,
+        shiftWrap: true,
+        activeBrush: '#',
+        // Cycler engine state
+        cycler: {
+          running: false,
+          rapidBurst: false,
+          mode: 'glyph', // 'glyph' | 'stamp' | 'region'
+          intervalMs: 85,
+          oscillate: false,
+          quantBlockTarget: false,
+          direction: 1, // 1 or -1
+          tickIndex: 0,
+          snapshotBeforeRun: null,
+          timerId: null
+        },
+        // Undo / Redo stacks
+        history: {
+          undoStack: [],
+          redoStack: [],
+          maxLen: 60
+        }
+      };
+
+      const GLYPH_PRESETS = {
+        symbols: '#@*+=-|/\\<>~^!?$%&',
+        blocks: ' ░▒▓█▄▀■□▪▫',
+        box: '─│┌┐└┘├┤┬┴┼═║╔╗╚╝',
+        arrows: '←↑→↓↔↕⇐⇑⇒⇓↗↘↙↖',
+        math: '+-×÷=≠≈∞∑∏√∂∇∧∨¬'
+      };
+
+      const PALETTE_CHARS = [
+        '#', '@', '*', '+', '-', '=', '|', '/', '\\', '<', '>', '~', '^',
+        '!', '?', '$', '%', '&', ':', ';', '.', ',', '_', '[', ']', '{', '}', '(', ')',
+        '░', '▒', '▓', '█', '▄', '▀', '■', '□', '─', '│', '┌', '┐', '└', '┘', '┼', ' '
+      ];
+
+      const MIRROR_PAIRS = {
+        '/': '\\',
+        '\\': '/',
+        '<': '>',
+        '>': '<',
+        '(': ')',
+        ')': '(',
+        '[': ']',
+        ']': '[',
+        '{': '}',
+        '}': '{',
+        'p': 'q',
+        'q': 'p',
+        'b': 'd',
+        'd': 'b',
+        '←': '→',
+        '→': '←',
+        '⇐': '⇒',
+        '⇒': '⇐',
+        '↙': '↘',
+        '↘': '↙',
+        '↖': '↗',
+        '↗': '↖'
+      };
+
+      const SHADE_CYCLE = [' ', '.', ':', '-', '=', '+', '*', '#', '%', '@', '░', '▒', '▓', '█'];
+
+      const STAMP_SEQUENCES = [
+        ['[***]', '[===]', '[###]'],
+        [' /\\ ', '<  >', ' \\/ '],
+        [' .:. ', ' :*: ', ' .:. '],
+        [' +--+', ' |  |', ' +--+', ' |  |']
+      ];
+
+      // Multi-frame ASCII spider leg & stance cycle
+      const SPIDER_FRAMES = [
+        [
+          '  \\  o o  /  ',
+          '   \\_( )_/   ',
+          '  / / | \\ \\  ',
+          ' / /  |  \\ \\ '
+        ],
+        [
+          '   \\ o o /   ',
+          '  --_( )_--  ',
+          ' /  / | \\  \\ ',
+          '/  /  |  \\  \\'
+        ],
+        [
+          '  /  o o  \\  ',
+          ' /  _( )_  \\ ',
+          '  \\ \\ | / /  ',
+          '   \\ \\|/ /   '
+        ],
+        [
+          '  -- o o --  ',
+          '  / _( )_ \\  ',
+          ' / /  |  \\ \\ ',
+          '/ /   |   \\ \\'
+        ]
+      ];
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const dom = {
+        gridContainer: document.getElementById('ascii-grid'),
+        viewport: document.getElementById('canvas-viewport'),
+        statusPos: document.getElementById('status-pos'),
+        statusMode: document.getElementById('status-mode'),
+        statusGrid: document.getElementById('status-grid'),
+        statusQuant: document.getElementById('status-quant'),
+        statusBrush: document.getElementById('status-brush'),
+        modeBadge: document.getElementById('mode-badge'),
+        btnModeInsert: document.getElementById('btn-mode-insert'),
+        btnModeOverwrite: document.getElementById('btn-mode-overwrite'),
+        btnFlipRows: document.getElementById('btn-flip-rows'),
+        btnFlipCols: document.getElementById('btn-flip-cols'),
+        chkMirrorGlyphs: document.getElementById('chk-mirror-glyphs'),
+        chkQuantOverlay: document.getElementById('chk-quant-overlay'),
+        quantReadout: document.getElementById('quant-readout'),
+        quantStepGroup: document.getElementById('quant-step-group'),
+        btnSnapCursor: document.getElementById('btn-snap-cursor'),
+        btnFillBlock: document.getElementById('btn-fill-block'),
+        gridDimBadge: document.getElementById('grid-dim-badge'),
+        inputCols: document.getElementById('input-cols'),
+        inputRows: document.getElementById('input-rows'),
+        btnApplyDims: document.getElementById('btn-apply-dims'),
+        btnLoadDemo: document.getElementById('btn-load-demo'),
+        btnClear: document.getElementById('btn-clear'),
+        btnCopy: document.getElementById('btn-copy'),
+        btnExport: document.getElementById('btn-export'),
+        btnUndo: document.getElementById('btn-undo'),
+        btnRedo: document.getElementById('btn-redo'),
+        btnFocusCanvas: document.getElementById('btn-focus-canvas'),
+        btnStampActive: document.getElementById('btn-stamp-active'),
+        btnStampBox: document.getElementById('btn-stamp-box'),
+        paletteGrid: document.getElementById('palette-grid'),
+        statusCycler: document.getElementById('status-cycler'),
+        statusCells: document.getElementById('status-cells'),
+        cyclerPanel: document.getElementById('cycler-panel'),
+        cyclerLed: document.getElementById('cycler-led'),
+        cyclerStatusBadge: document.getElementById('cycler-status-badge'),
+        btnCyclerToggle: document.getElementById('btn-cycler-toggle'),
+        btnCyclerRapid: document.getElementById('btn-cycler-rapid'),
+        btnCyclerCommit: document.getElementById('btn-cycler-commit'),
+        cyclerModeGroup: document.getElementById('cycler-mode-group'),
+        selectGlyphSet: document.getElementById('select-glyph-set'),
+        inputCustomGlyphs: document.getElementById('input-custom-glyphs'),
+        chkCycleInputBox: document.getElementById('chk-cycle-input-box'),
+        selectInputBoxOp: document.getElementById('select-input-box-op'),
+        rangeCyclerSpeed: document.getElementById('range-cycler-speed'),
+        cyclerSpeedLabel: document.getElementById('cycler-speed-label'),
+        chkCyclerOscillate: document.getElementById('chk-cycler-oscillate'),
+        chkCyclerQuantBlock: document.getElementById('chk-cycler-quant-block'),
+        btnRotCcw: document.getElementById('btn-rot-ccw'),
+        btnRotCw: document.getElementById('btn-rot-cw'),
+        btnInvertShades: document.getElementById('btn-invert-shades'),
+        chkShiftWrap: document.getElementById('chk-shift-wrap'),
+        toastBanner: document.getElementById('toast-banner'),
+        toastInner: document.getElementById('toast-inner'),
+        toastMessage: document.getElementById('toast-message'),
+        toastClose: document.getElementById('toast-close')
+      };
+
+      let toastTimer = null;
+
+      function showToast(message, tone = 'info') {
+        if (!dom.toastBanner || !dom.toastMessage) return;
+        dom.toastMessage.textContent = message;
+        dom.toastBanner.classList.remove('hidden');
+
+        dom.toastInner.className =
+          'px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-3 ';
+        if (tone === 'success') {
+          dom.toastInner.className += 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200';
+        } else if (tone === 'warn') {
+          dom.toastInner.className += 'bg-amber-950/70 border-amber-500/40 text-amber-200';
+        } else {
+          dom.toastInner.className += 'bg-cyber-surface border-cyan-500/40 text-cyan-200';
+        }
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          dom.toastBanner.classList.add('hidden');
+        }, 3200);
+      }
+
+      // =========================================================================
+      // GRID INITIALIZATION & RESIZING
+      // =========================================================================
+      function createEmptyGrid(rows, cols) {
+        return Array.from({ length: rows }, () => Array.from({ length: cols }, () => ' '));
+      }
+
+      function cloneGrid(grid) {
+        return grid.map((row) => row.slice());
+      }
+
+      function pushUndoSnapshot() {
+        state.history.undoStack.push({
+          grid: cloneGrid(state.grid),
+          rows: state.rows,
+          cols: state.cols,
+          cursorRow: state.cursorRow,
+          cursorCol: state.cursorCol
+        });
+        if (state.history.undoStack.length > state.history.maxLen) {
+          state.history.undoStack.shift();
+        }
+        state.history.redoStack = [];
+        updateUndoRedoButtons();
+      }
+
+      function undoAction() {
+        if (state.history.undoStack.length === 0) {
+          showToast('Nothing to undo', 'info');
+          return;
+        }
+        stopCycler(false);
+        state.history.redoStack.push({
+          grid: cloneGrid(state.grid),
+          rows: state.rows,
+          cols: state.cols,
+          cursorRow: state.cursorRow,
+          cursorCol: state.cursorCol
+        });
+        const prev = state.history.undoStack.pop();
+        state.grid = cloneGrid(prev.grid);
+        state.rows = prev.rows;
+        state.cols = prev.cols;
+        state.cursorRow = prev.cursorRow;
+        state.cursorCol = prev.cursorCol;
+        dom.inputCols.value = state.cols;
+        dom.inputRows.value = state.rows;
+        updatePresetHighlights();
+        updateUndoRedoButtons();
+        renderAll();
+        showToast('Undid last action', 'info');
+      }
+
+      function redoAction() {
+        if (state.history.redoStack.length === 0) {
+          showToast('Nothing to redo', 'info');
+          return;
+        }
+        stopCycler(false);
+        state.history.undoStack.push({
+          grid: cloneGrid(state.grid),
+          rows: state.rows,
+          cols: state.cols,
+          cursorRow: state.cursorRow,
+          cursorCol: state.cursorCol
+        });
+        const next = state.history.redoStack.pop();
+        state.grid = cloneGrid(next.grid);
+        state.rows = next.rows;
+        state.cols = next.cols;
+        state.cursorRow = next.cursorRow;
+        state.cursorCol = next.cursorCol;
+        dom.inputCols.value = state.cols;
+        dom.inputRows.value = state.rows;
+        updatePresetHighlights();
+        updateUndoRedoButtons();
+        renderAll();
+        showToast('Redid action', 'info');
+      }
+
+      function updateUndoRedoButtons() {
+        if (dom.btnUndo) dom.btnUndo.disabled = state.history.undoStack.length === 0;
+        if (dom.btnRedo) dom.btnRedo.disabled = state.history.redoStack.length === 0;
+      }
+
+      function resizeGrid(newCols, newRows, preserveContent = true) {
+        pushUndoSnapshot();
+        const clampedCols = Math.max(10, Math.min(120, parseInt(newCols, 10) || 60));
+        const clampedRows = Math.max(6, Math.min(50, parseInt(newRows, 10) || 20));
+        const nextGrid = createEmptyGrid(clampedRows, clampedCols);
+
+        if (preserveContent && state.grid.length > 0) {
+          const copyRows = Math.min(state.rows, clampedRows);
+          const copyCols = Math.min(state.cols, clampedCols);
+          for (let r = 0; r < copyRows; r++) {
+            for (let c = 0; c < copyCols; c++) {
+              nextGrid[r][c] = state.grid[r][c] || ' ';
+            }
+          }
+        }
+
+        state.cols = clampedCols;
+        state.rows = clampedRows;
+        state.grid = nextGrid;
+        state.cursorRow = Math.min(state.cursorRow, state.rows - 1);
+        state.cursorCol = Math.min(state.cursorCol, state.cols - 1);
+
+        dom.inputCols.value = state.cols;
+        dom.inputRows.value = state.rows;
+
+        updatePresetHighlights();
+        renderAll();
+      }
+
+      function updatePresetHighlights() {
+        document.querySelectorAll('.preset-dim-btn').forEach((btn) => {
+          const isMatch = btn.dataset.dims === `${state.cols}x${state.rows}`;
+          btn.className = isMatch
+            ? 'preset-dim-btn py-2 px-2 rounded-lg font-mono text-xs font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition'
+            : 'preset-dim-btn py-2 px-2 rounded-lg font-mono text-xs font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border transition';
+        });
+      }
+
+      // =========================================================================
+      // CURSOR MOVEMENT & QUANTIZATION LOGIC
+      // =========================================================================
+      function clampCursor() {
+        state.cursorRow = Math.max(0, Math.min(state.rows - 1, state.cursorRow));
+        state.cursorCol = Math.max(0, Math.min(state.cols - 1, state.cursorCol));
+      }
+
+      function moveCursor(dRow, dCol, useQuantStep = true) {
+        const step = useQuantStep ? state.quantStep : 1;
+        state.cursorRow += dRow * step;
+        state.cursorCol += dCol * step;
+        clampCursor();
+        renderAll();
+        ensureCursorVisible();
+      }
+
+      function snapCursorToQuantStep() {
+        const step = state.quantStep;
+        state.cursorCol = Math.min(
+          state.cols - 1,
+          Math.round(state.cursorCol / step) * step
+        );
+        state.cursorRow = Math.min(
+          state.rows - 1,
+          Math.round(state.cursorRow / step) * step
+        );
+        clampCursor();
+        renderAll();
+        ensureCursorVisible();
+        showToast(`Cursor snapped to quant step ${step} (${state.cursorCol}, ${state.cursorRow})`, 'info');
+      }
+
+      function fillQuantizedBlock() {
+        const step = state.quantStep;
+        const startRow = Math.floor(state.cursorRow / step) * step;
+        const startCol = Math.floor(state.cursorCol / step) * step;
+        const endRow = Math.min(state.rows, startRow + step);
+        const endCol = Math.min(state.cols, startCol + step);
+
+        for (let r = startRow; r < endRow; r++) {
+          for (let c = startCol; c < endCol; c++) {
+            state.grid[r][c] = state.activeBrush;
+          }
+        }
+        renderAll();
+        showToast(`Filled ${endCol - startCol}×${endRow - startRow} block with '${state.activeBrush}'`, 'success');
+      }
+
+      function ensureCursorVisible() {
+        const cell = dom.gridContainer.querySelector(
+          `[data-r="${state.cursorRow}"][data-c="${state.cursorCol}"]`
+        );
+        if (cell && typeof cell.scrollIntoView === 'function') {
+          cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }
+
+      // =========================================================================
+      // CHARACTER INPUT, INSERT/OVERWRITE, BACKSPACE & DELETE
+      // =========================================================================
+      function handleCharInput(char) {
+        if (!char || char.length !== 1) return;
+        pushUndoSnapshot();
+        const r = state.cursorRow;
+        const c = state.cursorCol;
+
+        if (state.mode === 'INSERT') {
+          // Shift characters to the right within current row, dropping rightmost overflow
+          for (let col = state.cols - 1; col > c; col--) {
+            state.grid[r][col] = state.grid[r][col - 1];
+          }
+          state.grid[r][c] = char;
+          if (state.cursorCol < state.cols - 1) {
+            state.cursorCol += 1;
+          }
+        } else {
+          // OVERWRITE mode: replace cell in place and advance cursor
+          state.grid[r][c] = char;
+          if (state.cursorCol < state.cols - 1) {
+            state.cursorCol += 1;
+          } else if (state.cursorRow < state.rows - 1) {
+            state.cursorCol = 0;
+            state.cursorRow += 1;
+          }
+        }
+
+        renderAll();
+        ensureCursorVisible();
+      }
+
+      function handleBackspace() {
+        pushUndoSnapshot();
+        const r = state.cursorRow;
+        const c = state.cursorCol;
+
+        if (state.mode === 'INSERT') {
+          if (c > 0) {
+            // Pull characters left starting at c - 1
+            for (let col = c - 1; col < state.cols - 1; col++) {
+              state.grid[r][col] = state.grid[r][col + 1];
+            }
+            state.grid[r][state.cols - 1] = ' ';
+            state.cursorCol -= 1;
+          } else if (r > 0) {
+            // Move to end of previous row
+            state.cursorRow -= 1;
+            state.cursorCol = state.cols - 1;
+          }
+        } else {
+          // OVERWRITE mode: clear previous cell if possible, or current cell
+          if (c > 0) {
+            state.cursorCol -= 1;
+            state.grid[r][state.cursorCol] = ' ';
+          } else {
+            state.grid[r][0] = ' ';
+          }
+        }
+
+        renderAll();
+        ensureCursorVisible();
+      }
+
+      function handleDelete() {
+        pushUndoSnapshot();
+        const r = state.cursorRow;
+        const c = state.cursorCol;
+
+        if (state.mode === 'INSERT') {
+          // Pull left from cursor position onward
+          for (let col = c; col < state.cols - 1; col++) {
+            state.grid[r][col] = state.grid[r][col + 1];
+          }
+          state.grid[r][state.cols - 1] = ' ';
+        } else {
+          // OVERWRITE mode: replace current cell with space
+          state.grid[r][c] = ' ';
+        }
+
+        renderAll();
+      }
+
+      // =========================================================================
+      // ROW & COLUMN FLIP TRANSFORMS
+      // =========================================================================
+      function flipRowsVertical() {
+        pushUndoSnapshot();
+        state.grid.reverse();
+        state.cursorRow = state.rows - 1 - state.cursorRow;
+        clampCursor();
+        renderAll();
+        showToast('Flipped rows vertically (top ↔ bottom)', 'info');
+      }
+
+      function flipColumnsHorizontal() {
+        pushUndoSnapshot();
+        const shouldMirror = state.mirrorGlyphs;
+        for (let r = 0; r < state.rows; r++) {
+          const reversed = state.grid[r].slice().reverse();
+          state.grid[r] = shouldMirror
+            ? reversed.map((ch) => MIRROR_PAIRS[ch] || ch)
+            : reversed;
+        }
+        state.cursorCol = state.cols - 1 - state.cursorCol;
+        clampCursor();
+        renderAll();
+        showToast(
+          shouldMirror
+            ? 'Flipped columns horizontally with directional glyph mirroring'
+            : 'Flipped columns horizontally (exact reverse)',
+          'info'
+        );
+      }
+
+      function rotateGrid90(clockwise = true) {
+        pushUndoSnapshot();
+        const next = createEmptyGrid(state.rows, state.cols);
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            const targetR = clockwise ? c : state.rows - 1 - c;
+            const targetC = clockwise ? state.cols - 1 - r : r;
+            if (targetR >= 0 && targetR < state.rows && targetC >= 0 && targetC < state.cols) {
+              const raw = state.grid[r][c];
+              const mapped = state.mirrorGlyphs && MIRROR_PAIRS[raw] ? MIRROR_PAIRS[raw] : raw;
+              next[targetR][targetC] = mapped;
+            }
+          }
+        }
+        state.grid = next;
+        renderAll();
+        showToast(`Rotated grid 90° ${clockwise ? 'CW' : 'CCW'}`, 'info');
+      }
+
+      function shiftGrid(direction) {
+        pushUndoSnapshot();
+        const wrap = state.shiftWrap;
+        const step = state.quantStep;
+        const next = createEmptyGrid(state.rows, state.cols);
+
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            let sr = r;
+            let sc = c;
+            if (direction === 'left') sc = c + step;
+            else if (direction === 'right') sc = c - step;
+            else if (direction === 'up') sr = r + step;
+            else if (direction === 'down') sr = r - step;
+
+            if (wrap) {
+              sr = ((sr % state.rows) + state.rows) % state.rows;
+              sc = ((sc % state.cols) + state.cols) % state.cols;
+              next[r][c] = state.grid[sr][sc];
+            } else if (sr >= 0 && sr < state.rows && sc >= 0 && sc < state.cols) {
+              next[r][c] = state.grid[sr][sc];
+            }
+          }
+        }
+        state.grid = next;
+        renderAll();
+        showToast(`Shifted grid ${direction.toUpperCase()} by ${step}`, 'info');
+      }
+
+      function invertShades() {
+        pushUndoSnapshot();
+        const len = SHADE_CYCLE.length;
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            const ch = state.grid[r][c];
+            const idx = SHADE_CYCLE.indexOf(ch);
+            if (idx !== -1) {
+              state.grid[r][c] = SHADE_CYCLE[len - 1 - idx];
+            }
+          }
+        }
+        renderAll();
+        showToast('Inverted block shade density across grid', 'info');
+      }
+
+      // =========================================================================
+      // RAPID CYCLER ENGINE
+      // =========================================================================
+      function getCycleSequence() {
+        const raw = (dom.inputCustomGlyphs && dom.inputCustomGlyphs.value) || '#*+-';
+        const chars = Array.from(raw);
+        return chars.length > 0 ? chars : ['#', '*', '+', '-'];
+      }
+
+      // Mutates/cycles the characters directly inside the editable input box
+      function cycleCharactersInInputBox() {
+        if (!dom.inputCustomGlyphs || !dom.chkCycleInputBox || !dom.chkCycleInputBox.checked) {
+          return;
+        }
+        const chars = Array.from(dom.inputCustomGlyphs.value);
+        if (chars.length <= 1) return;
+
+        const op = dom.selectInputBoxOp ? dom.selectInputBoxOp.value : 'rotate-left';
+        let nextChars;
+
+        if (op === 'rotate-right') {
+          nextChars = [chars[chars.length - 1], ...chars.slice(0, -1)];
+        } else if (op === 'reverse') {
+          nextChars = chars.slice().reverse();
+        } else if (op === 'mirror') {
+          nextChars = chars.map((ch) => MIRROR_PAIRS[ch] || ch);
+        } else if (op === 'shuffle') {
+          nextChars = chars.slice();
+          for (let i = nextChars.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [nextChars[i], nextChars[j]] = [nextChars[j], nextChars[i]];
+          }
+        } else {
+          // Default: rotate-left
+          nextChars = [...chars.slice(1), chars[0]];
+        }
+
+        const nextVal = nextChars.join('');
+        // Avoid losing cursor position if user is actively typing inside the input box
+        if (document.activeElement === dom.inputCustomGlyphs) {
+          const start = dom.inputCustomGlyphs.selectionStart;
+          const end = dom.inputCustomGlyphs.selectionEnd;
+          dom.inputCustomGlyphs.value = nextVal;
+          if (typeof start === 'number' && typeof end === 'number') {
+            dom.inputCustomGlyphs.setSelectionRange(start, end);
+          }
+        } else {
+          dom.inputCustomGlyphs.value = nextVal;
+        }
+      }
+
+      function getTargetBounds() {
+        if (state.cycler.quantBlockTarget && state.quantStep > 1) {
+          const step = state.quantStep;
+          const r0 = Math.floor(state.cursorRow / step) * step;
+          const c0 = Math.floor(state.cursorCol / step) * step;
+          return {
+            r0,
+            c0,
+            r1: Math.min(state.rows, r0 + step),
+            c1: Math.min(state.cols, c0 + step)
+          };
+        }
+        return {
+          r0: state.cursorRow,
+          c0: state.cursorCol,
+          r1: Math.min(state.rows, state.cursorRow + 1),
+          c1: Math.min(state.cols, state.cursorCol + 1)
+        };
+      }
+
+      function stepCyclerTick() {
+        const cState = state.cycler;
+        const seq = getCycleSequence();
+        const idx = ((cState.tickIndex % seq.length) + seq.length) % seq.length;
+
+        // Cycle characters directly inside the input box when enabled
+        cycleCharactersInInputBox();
+
+        if (cState.mode === 'glyph') {
+          const glyph = seq[idx];
+          state.activeBrush = glyph;
+          const bounds = getTargetBounds();
+          for (let r = bounds.r0; r < bounds.r1; r++) {
+            for (let c = bounds.c0; c < bounds.c1; c++) {
+              state.grid[r][c] = glyph;
+            }
+          }
+        } else if (cState.mode === 'stamp') {
+          const frameSet = STAMP_SEQUENCES[idx % STAMP_SEQUENCES.length];
+          stampTextLines(frameSet, state.cursorRow, state.cursorCol);
+        } else if (cState.mode === 'spider') {
+          // Stamp animated spider legs around cursor and optionally scuttle horizontally by quant step
+          const spiderFrame = SPIDER_FRAMES[idx % SPIDER_FRAMES.length];
+          stampTextLines(spiderFrame, state.cursorRow, state.cursorCol);
+          if (state.quantStep > 1) {
+            state.cursorCol = (state.cursorCol + state.quantStep * cState.direction + state.cols) % state.cols;
+          }
+        } else if (cState.mode === 'random') {
+          // Randomly pick a glyph from sequence and either paint at cursor/quant-block or jump cursor
+          const randGlyph = seq[Math.floor(Math.random() * seq.length)];
+          state.activeBrush = randGlyph;
+          const bounds = getTargetBounds();
+          for (let r = bounds.r0; r < bounds.r1; r++) {
+            for (let c = bounds.c0; c < bounds.c1; c++) {
+              state.grid[r][c] = randGlyph;
+            }
+          }
+          if (state.quantStep > 1) {
+            const maxRowStep = Math.max(1, Math.floor((state.rows - 1) / state.quantStep));
+            const maxColStep = Math.max(1, Math.floor((state.cols - 1) / state.quantStep));
+            state.cursorRow = Math.min(state.rows - 1, Math.floor(Math.random() * (maxRowStep + 1)) * state.quantStep);
+            state.cursorCol = Math.min(state.cols - 1, Math.floor(Math.random() * (maxColStep + 1)) * state.quantStep);
+          }
+        } else if (cState.mode === 'region') {
+          // Cycle active non-space cells through palette/glyph sequence
+          const shiftChar = seq[idx];
+          for (let r = 0; r < state.rows; r++) {
+            for (let c = 0; c < state.cols; c++) {
+              if (state.grid[r][c] !== ' ') {
+                const curIdx = seq.indexOf(state.grid[r][c]);
+                if (curIdx !== -1) {
+                  state.grid[r][c] = seq[(curIdx + 1) % seq.length];
+                } else if ((r + c + cState.tickIndex) % 7 === 0) {
+                  state.grid[r][c] = shiftChar;
+                }
+              }
+            }
+          }
+        }
+
+        if (cState.oscillate) {
+          if (cState.tickIndex >= seq.length - 1) cState.direction = -1;
+          else if (cState.tickIndex <= 0) cState.direction = 1;
+          cState.tickIndex += cState.direction;
+        } else {
+          cState.tickIndex += 1;
+        }
+
+        renderPalette();
+        renderAll();
+      }
+
+      function getEffectiveIntervalMs() {
+        return state.cycler.rapidBurst ? 20 : state.cycler.intervalMs;
+      }
+
+      function restartCyclerTimer() {
+        if (state.cycler.timerId) {
+          clearInterval(state.cycler.timerId);
+          state.cycler.timerId = null;
+        }
+        if (state.cycler.running) {
+          state.cycler.timerId = setInterval(stepCyclerTick, getEffectiveIntervalMs());
+        }
+        updateCyclerUI();
+      }
+
+      function startCycler(rapid = false) {
+        if (!state.cycler.running) {
+          state.cycler.snapshotBeforeRun = {
+            grid: cloneGrid(state.grid),
+            cursorRow: state.cursorRow,
+            cursorCol: state.cursorCol
+          };
+        }
+        state.cycler.running = true;
+        state.cycler.rapidBurst = rapid;
+        restartCyclerTimer();
+        showToast(
+          rapid ? 'Rapid Burst Cycler engaged (20ms strobe)' : `Cycler running (${state.cycler.mode.toUpperCase()})`,
+          'info'
+        );
+      }
+
+      function stopCycler(restoreSnapshot = false) {
+        state.cycler.running = false;
+        state.cycler.rapidBurst = false;
+        if (state.cycler.timerId) {
+          clearInterval(state.cycler.timerId);
+          state.cycler.timerId = null;
+        }
+        if (restoreSnapshot && state.cycler.snapshotBeforeRun) {
+          state.grid = cloneGrid(state.cycler.snapshotBeforeRun.grid);
+          state.cursorRow = state.cycler.snapshotBeforeRun.cursorRow;
+          state.cursorCol = state.cycler.snapshotBeforeRun.cursorCol;
+          state.cycler.snapshotBeforeRun = null;
+          renderAll();
+        }
+        updateCyclerUI();
+      }
+
+      function commitCyclerState() {
+        if (state.cycler.snapshotBeforeRun) {
+          state.history.undoStack.push({
+            grid: cloneGrid(state.cycler.snapshotBeforeRun.grid),
+            rows: state.rows,
+            cols: state.cols,
+            cursorRow: state.cycler.snapshotBeforeRun.cursorRow,
+            cursorCol: state.cycler.snapshotBeforeRun.cursorCol
+          });
+          if (state.history.undoStack.length > state.history.maxLen) {
+            state.history.undoStack.shift();
+          }
+          state.history.redoStack = [];
+          state.cycler.snapshotBeforeRun = null;
+          updateUndoRedoButtons();
+        }
+        stopCycler(false);
+        showToast('Committed cycled frame to grid', 'success');
+      }
+
+      function updateCyclerUI() {
+        const ms = getEffectiveIntervalMs();
+        const hz = Math.round(1000 / ms);
+        if (dom.cyclerSpeedLabel) {
+          dom.cyclerSpeedLabel.textContent = `${ms} ms (~${hz} Hz)`;
+        }
+        if (dom.cyclerStatusBadge) {
+          if (!state.cycler.running) {
+            dom.cyclerStatusBadge.textContent = 'IDLE';
+            dom.cyclerStatusBadge.className =
+              'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-cyber-border';
+            dom.cyclerLed.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+            dom.cyclerPanel.classList.remove('cycler-active-ring');
+          } else {
+            dom.cyclerStatusBadge.textContent = state.cycler.rapidBurst ? `BURST ${hz}Hz` : `LIVE ${hz}Hz`;
+            dom.cyclerStatusBadge.className =
+              'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50';
+            dom.cyclerLed.className = 'w-2.5 h-2.5 rounded-full bg-fuchsia-400 animate-ping';
+            dom.cyclerPanel.classList.add('cycler-active-ring');
+          }
+        }
+        if (dom.statusCycler) {
+          dom.statusCycler.textContent = state.cycler.running
+            ? `${state.cycler.mode.toUpperCase()} (${hz}Hz)`
+            : 'OFF';
+          dom.statusCycler.className = state.cycler.running
+            ? 'text-fuchsia-300 font-bold'
+            : 'text-slate-400 font-semibold';
+        }
+      }
+
+      // =========================================================================
+      // STAMPS & DEMO ART
+      // =========================================================================
+      function stampTextLines(lines, startRow = state.cursorRow, startCol = state.cursorCol) {
+        lines.forEach((line, rOffset) => {
+          const r = startRow + rOffset;
+          if (r < 0 || r >= state.rows) return;
+          for (let cOffset = 0; cOffset < line.length; cOffset++) {
+            const c = startCol + cOffset;
+            if (c < 0 || c >= state.cols) continue;
+            const ch = line[cOffset];
+            if (ch !== '\0') {
+              state.grid[r][c] = ch;
+            }
+          }
+        });
+        renderAll();
+      }
+
+      function applyStamp(stampType) {
+        const r = state.cursorRow;
+        const c = state.cursorCol;
+        if (stampType === 'box') {
+          stampTextLines([
+            '+--------+',
+            '|  BOX   |',
+            '+--------+'
+          ], r, c);
+        } else if (stampType === 'banner') {
+          stampTextLines([
+            '================',
+            '  ASCII STUDIO  ',
+            '================'
+          ], r, c);
+        } else if (stampType === 'diamond') {
+          stampTextLines([
+            '   /\\   ',
+            '  /  \\  ',
+            ' <    > ',
+            '  \\  /  ',
+            '   \\/   '
+          ], r, c);
+        } else if (stampType === 'grid4') {
+          stampTextLines([
+            '   |   ',
+            '   |   ',
+            '---+---',
+            '   |   ',
+            '   |   '
+          ], r, c);
+        } else if (stampType === 'arrow') {
+          stampTextLines([
+            '  \\    ',
+            '---===>',
+            '  /    '
+          ], r, c);
+        } else if (stampType === 'spider') {
+          stampTextLines(SPIDER_FRAMES[0], r, c);
+        }
+        showToast(`Stamped ${stampType.toUpperCase()} at (${c}, ${r})`, 'success');
+      }
+
+      function loadDemoArt() {
+        state.grid = createEmptyGrid(state.rows, state.cols);
+        const demo = [
+          '  +--------------------------------------------------+',
+          '  |   CYBER-GRID ASCII INPUTTER & QUANTIZER ENGINE   |',
+          '  +--------------------------------------------------+',
+          '       /\\         INS / OVR CURSOR     ROW / COL FLIP',
+          '      /  \\        [|] Insert Shift     ⇅ Top <-> Bot',
+          '     < () >       [█] Overwrite Cell   ⇄ Lft <-> Rgt',
+          '      \\  /        Step: 1 / 2 / 4 / 8  Mirror: / \\ < >',
+          '       \\/         -----------------------------------'
+        ];
+        const startRow = Math.max(1, Math.floor((state.rows - demo.length) / 2));
+        const startCol = Math.max(1, Math.floor((state.cols - demo[0].length) / 2));
+        stampTextLines(demo, startRow, startCol);
+        state.cursorRow = Math.min(state.rows - 1, startRow + 4);
+        state.cursorCol = Math.min(state.cols - 1, startCol + 18);
+        renderAll();
+        showToast('Loaded demo ASCII diagram', 'info');
+      }
+
+      // =========================================================================
+      // EXPORT & CLIPBOARD
+      // =========================================================================
+      function getPlainTextGrid() {
+        return state.grid.map((row) => row.join('')).join('\n');
+      }
+
+      function copyAsciiToClipboard() {
+        const text = getPlainTextGrid();
+        try {
+          const tempArea = document.createElement('textarea');
+          tempArea.value = text;
+          tempArea.setAttribute('readonly', '');
+          tempArea.style.position = 'fixed';
+          tempArea.style.left = '-9999px';
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(tempArea);
+
+          if (ok) {
+            showToast('Copied plain-text ASCII grid to clipboard', 'success');
+          } else {
+            showToast('Clipboard copy blocked by browser permissions', 'warn');
+          }
+        } catch (err) {
+          showToast(`Copy failed: ${err.message}`, 'warn');
+        }
+      }
+
+      function exportAsciiTxt() {
+        try {
+          const text = getPlainTextGrid();
+          const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `ascii-grid-${state.cols}x${state.rows}.txt`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`Exported ascii-grid-${state.cols}x${state.rows}.txt`, 'success');
+        } catch (err) {
+          showToast(`Export failed: ${err.message}`, 'warn');
+        }
+      }
+
+      // =========================================================================
+      // RENDERING
+      // =========================================================================
+      function renderPalette() {
+        dom.paletteGrid.innerHTML = '';
+        PALETTE_CHARS.forEach((ch) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = state.activeBrush === ch;
+          btn.className = isActive
+            ? 'w-8 h-8 rounded-lg font-mono text-sm font-bold bg-amber-500/25 text-amber-200 border border-amber-400 shadow-[0_0_8px_rgba(255,184,0,0.3)] transition'
+            : 'w-8 h-8 rounded-lg font-mono text-sm font-medium bg-cyber-surface hover:bg-slate-700/80 text-slate-200 border border-cyber-border transition';
+          btn.textContent = ch;
+          btn.title = `Select '${ch}' as active brush`;
+          btn.addEventListener('click', () => {
+            state.activeBrush = ch;
+            renderPalette();
+            updateStatusBar();
+            dom.viewport.focus();
+          });
+          dom.paletteGrid.appendChild(btn);
+        });
+      }
+
+      function renderGrid() {
+        const fragment = document.createDocumentFragment();
+        const step = state.quantStep;
+        const showGuides = state.showQuantOverlay && step > 1;
+
+        for (let r = 0; r < state.rows; r++) {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex whitespace-nowrap';
+
+          for (let c = 0; c < state.cols; c++) {
+            const cell = document.createElement('span');
+            const ch = state.grid[r][c];
+            const isCursor = r === state.cursorRow && c === state.cursorCol;
+            const isQuantBoundary = showGuides && (c % step === 0 || r % step === 0);
+
+            let classes = 'ascii-cell ';
+            if (isQuantBoundary && !isCursor) {
+              classes += 'bg-emerald-500/[0.05] ';
+            }
+            if (c > 0 && showGuides && c % step === 0) {
+              classes += 'border-l border-emerald-500/25 ';
+            }
+            if (r > 0 && showGuides && r % step === 0) {
+              classes += 'border-t border-emerald-500/25 ';
+            }
+
+            if (isCursor) {
+              classes += state.mode === 'INSERT' ? 'cursor-insert text-white font-bold ' : 'cursor-overwrite font-bold ';
+            } else {
+              classes += ch === ' ' ? 'text-slate-600/40 ' : 'text-slate-100 ';
+            }
+
+            cell.className = classes;
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            // Render visible middle dot subtle hint for empty space so grid alignment is crisp
+            cell.textContent = ch === ' ' ? '\u00A0' : ch;
+
+            cell.addEventListener('click', () => {
+              state.cursorRow = r;
+              state.cursorCol = c;
+              renderAll();
+              dom.viewport.focus();
+            });
+
+            rowDiv.appendChild(cell);
+          }
+
+          fragment.appendChild(rowDiv);
+        }
+
+        dom.gridContainer.innerHTML = '';
+        dom.gridContainer.appendChild(fragment);
+      }
+
+      function updateStatusBar() {
+        const colStr = String(state.cursorCol).padStart(2, '0');
+        const rowStr = String(state.cursorRow).padStart(2, '0');
+        dom.statusPos.textContent = `COL ${colStr}, ROW ${rowStr}`;
+        dom.statusMode.textContent = state.mode;
+        dom.statusGrid.textContent = `${state.cols}×${state.rows}`;
+        dom.statusQuant.textContent = `${state.quantStep}x`;
+        dom.statusBrush.textContent = state.activeBrush === ' ' ? 'SPACE' : state.activeBrush;
+        dom.gridDimBadge.textContent = `${state.cols} × ${state.rows}`;
+        dom.quantReadout.textContent = `STEP: ${state.quantStep}`;
+
+        if (dom.statusCells) {
+          let nonEmpty = 0;
+          for (let r = 0; r < state.rows; r++) {
+            for (let c = 0; c < state.cols; c++) {
+              if (state.grid[r][c] !== ' ') nonEmpty++;
+            }
+          }
+          dom.statusCells.textContent = String(nonEmpty);
+        }
+
+        updateCyclerUI();
+
+        if (state.mode === 'INSERT') {
+          dom.modeBadge.textContent = 'INSERT MODE';
+          dom.statusMode.textContent = 'INSERT';
+          dom.modeBadge.className =
+            'text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/40';
+          dom.statusMode.className = 'text-cyan-300 font-bold';
+          dom.btnModeInsert.className =
+            'py-2.5 px-3 rounded-lg text-xs font-mono font-semibold bg-cyan-500/25 text-cyan-200 border border-cyan-400/50 transition flex flex-col items-center gap-0.5';
+          dom.btnModeOverwrite.className =
+            'py-2.5 px-3 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition flex flex-col items-center gap-0.5';
+        } else {
+          dom.modeBadge.textContent = 'OVERWRITE MODE';
+          dom.statusMode.textContent = 'OVERWRITE';
+          dom.modeBadge.className =
+            'text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/40';
+          dom.statusMode.className = 'text-amber-300 font-bold';
+          dom.btnModeOverwrite.className =
+            'py-2.5 px-3 rounded-lg text-xs font-mono font-semibold bg-amber-500/25 text-amber-200 border border-amber-400/50 transition flex flex-col items-center gap-0.5';
+          dom.btnModeInsert.className =
+            'py-2.5 px-3 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-slate-200 border border-transparent transition flex flex-col items-center gap-0.5';
+        }
+      }
+
+      function renderAll() {
+        renderGrid();
+        updateStatusBar();
+      }
+
+      // =========================================================================
+      // KEYBOARD & CONTROL BINDINGS
+      // =========================================================================
+      function triggerKeyAction(key) {
+        switch (key) {
+          case 'ArrowUp':
+            moveCursor(-1, 0, true);
+            return true;
+          case 'ArrowDown':
+            moveCursor(1, 0, true);
+            return true;
+          case 'ArrowLeft':
+            moveCursor(0, -1, true);
+            return true;
+          case 'ArrowRight':
+            moveCursor(0, 1, true);
+            return true;
+          case 'Home':
+            state.cursorCol = 0;
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'End':
+            state.cursorCol = state.cols - 1;
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'PageUp':
+            state.cursorRow = Math.max(0, state.cursorRow - 4);
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'PageDown':
+            state.cursorRow = Math.min(state.rows - 1, state.cursorRow + 4);
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'Tab':
+            state.cursorCol = Math.min(state.cols - 1, state.cursorCol + 4);
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'Enter':
+            state.cursorCol = 0;
+            state.cursorRow = Math.min(state.rows - 1, state.cursorRow + 1);
+            renderAll();
+            ensureCursorVisible();
+            return true;
+          case 'Backspace':
+            handleBackspace();
+            return true;
+          case 'Delete':
+            handleDelete();
+            return true;
+          case 'Insert':
+            state.mode = state.mode === 'INSERT' ? 'OVERWRITE' : 'INSERT';
+            renderAll();
+            return true;
+          default:
+            return false;
+        }
+      }
+
+      function bindEvents() {
+        // Global keyboard handler when not typing inside number/text inputs
+        window.addEventListener('keydown', (e) => {
+          const activeTag = document.activeElement ? document.activeElement.tagName : '';
+          if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+            return;
+          }
+
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) redoAction();
+            else undoAction();
+            return;
+          }
+
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            e.preventDefault();
+            redoAction();
+            return;
+          }
+
+          if (e.altKey && e.key.toLowerCase() === 'c') {
+            e.preventDefault();
+            if (state.cycler.running) stopCycler(false);
+            else startCycler(false);
+            return;
+          }
+
+          if (e.ctrlKey || e.metaKey || e.altKey) {
+            return;
+          }
+
+          if (triggerKeyAction(e.key)) {
+            e.preventDefault();
+            return;
+          }
+
+          // Printable single ASCII characters
+          if (e.key.length === 1 && e.key >= ' ' && e.key <= '~') {
+            e.preventDefault();
+            handleCharInput(e.key);
+          }
+        });
+
+        // Undo / Redo buttons
+        if (dom.btnUndo) dom.btnUndo.addEventListener('click', undoAction);
+        if (dom.btnRedo) dom.btnRedo.addEventListener('click', redoAction);
+
+        // Cycler controls
+        if (dom.btnCyclerToggle) {
+          dom.btnCyclerToggle.addEventListener('click', () => {
+            if (state.cycler.running && !state.cycler.rapidBurst) {
+              stopCycler(false);
+            } else {
+              startCycler(false);
+            }
+          });
+        }
+
+        if (dom.btnCyclerRapid) {
+          dom.btnCyclerRapid.addEventListener('click', () => {
+            if (state.cycler.running && state.cycler.rapidBurst) {
+              stopCycler(false);
+            } else {
+              startCycler(true);
+            }
+          });
+        }
+
+        if (dom.btnCyclerCommit) {
+          dom.btnCyclerCommit.addEventListener('click', commitCyclerState);
+        }
+
+        if (dom.cyclerModeGroup) {
+          dom.cyclerModeGroup.querySelectorAll('.cmode-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const mode = btn.dataset.cmode;
+              state.cycler.mode = mode;
+              dom.cyclerModeGroup.querySelectorAll('.cmode-btn').forEach((b) => {
+                const active = b.dataset.cmode === mode;
+                b.className = active
+                  ? 'cmode-btn py-2 px-1.5 rounded-lg font-mono text-[11px] font-bold bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50 transition'
+                  : 'cmode-btn py-2 px-1.5 rounded-lg font-mono text-[11px] font-semibold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition';
+              });
+              updateCyclerUI();
+            });
+          });
+        }
+
+        if (dom.selectGlyphSet) {
+          dom.selectGlyphSet.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val !== 'custom' && GLYPH_PRESETS[val] && dom.inputCustomGlyphs) {
+              dom.inputCustomGlyphs.value = GLYPH_PRESETS[val];
+              state.cycler.tickIndex = 0;
+            }
+          });
+        }
+
+        if (dom.inputCustomGlyphs) {
+          dom.inputCustomGlyphs.addEventListener('input', () => {
+            state.cycler.tickIndex = 0;
+          });
+        }
+
+        if (dom.rangeCyclerSpeed) {
+          dom.rangeCyclerSpeed.addEventListener('input', (e) => {
+            state.cycler.intervalMs = parseInt(e.target.value, 10) || 85;
+            restartCyclerTimer();
+          });
+        }
+
+        if (dom.chkCyclerOscillate) {
+          dom.chkCyclerOscillate.addEventListener('change', (e) => {
+            state.cycler.oscillate = e.target.checked;
+            state.cycler.direction = 1;
+          });
+        }
+
+        if (dom.chkCyclerQuantBlock) {
+          dom.chkCyclerQuantBlock.addEventListener('change', (e) => {
+            state.cycler.quantBlockTarget = e.target.checked;
+          });
+        }
+
+        // Rotation, Shift & Shade Inversion
+        if (dom.btnRotCcw) dom.btnRotCcw.addEventListener('click', () => rotateGrid90(false));
+        if (dom.btnRotCw) dom.btnRotCw.addEventListener('click', () => rotateGrid90(true));
+        if (dom.btnInvertShades) dom.btnInvertShades.addEventListener('click', invertShades);
+        if (dom.chkShiftWrap) {
+          dom.chkShiftWrap.addEventListener('change', (e) => {
+            state.shiftWrap = e.target.checked;
+          });
+        }
+        document.querySelectorAll('.shift-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            shiftGrid(btn.dataset.shift);
+            dom.viewport.focus();
+          });
+        });
+
+        // On-screen key buttons
+        document.querySelectorAll('.key-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            triggerKeyAction(btn.dataset.key);
+            dom.viewport.focus();
+          });
+        });
+
+        // Mode toggles
+        dom.btnModeInsert.addEventListener('click', () => {
+          state.mode = 'INSERT';
+          renderAll();
+          dom.viewport.focus();
+        });
+
+        dom.btnModeOverwrite.addEventListener('click', () => {
+          state.mode = 'OVERWRITE';
+          renderAll();
+          dom.viewport.focus();
+        });
+
+        // Flip buttons
+        dom.btnFlipRows.addEventListener('click', () => {
+          flipRowsVertical();
+          dom.viewport.focus();
+        });
+
+        dom.btnFlipCols.addEventListener('click', () => {
+          flipColumnsHorizontal();
+          dom.viewport.focus();
+        });
+
+        dom.chkMirrorGlyphs.addEventListener('change', (e) => {
+          state.mirrorGlyphs = e.target.checked;
+        });
+
+        // Quantizer step buttons
+        dom.quantStepGroup.querySelectorAll('.quant-step-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const step = parseInt(btn.dataset.step, 10);
+            state.quantStep = step;
+            dom.quantStepGroup.querySelectorAll('.quant-step-btn').forEach((b) => {
+              const active = parseInt(b.dataset.step, 10) === step;
+              b.className = active
+                ? 'quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 transition'
+                : 'quant-step-btn py-2 rounded-lg font-mono text-xs font-bold bg-cyber-surface hover:bg-slate-700/80 text-slate-300 border border-cyber-border transition';
+            });
+            renderAll();
+            dom.viewport.focus();
+          });
+        });
+
+        dom.btnSnapCursor.addEventListener('click', () => {
+          snapCursorToQuantStep();
+          dom.viewport.focus();
+        });
+
+        dom.btnFillBlock.addEventListener('click', () => {
+          fillQuantizedBlock();
+          dom.viewport.focus();
+        });
+
+        dom.chkQuantOverlay.addEventListener('change', (e) => {
+          state.showQuantOverlay = e.target.checked;
+          renderAll();
+        });
+
+        // Preset & custom dimensions
+        document.querySelectorAll('.preset-dim-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [c, r] = btn.dataset.dims.split('x').map(Number);
+            resizeGrid(c, r, true);
+            showToast(`Resized grid to ${c} × ${r}`, 'info');
+          });
+        });
+
+        dom.btnApplyDims.addEventListener('click', () => {
+          resizeGrid(dom.inputCols.value, dom.inputRows.value, true);
+          showToast(`Applied custom grid ${state.cols} × ${state.rows}`, 'info');
+        });
+
+        // Stamps & actions
+        dom.btnStampActive.addEventListener('click', () => {
+          handleCharInput(state.activeBrush);
+          dom.viewport.focus();
+        });
+
+        dom.btnStampBox.addEventListener('click', () => {
+          applyStamp('box');
+          dom.viewport.focus();
+        });
+
+        document.querySelectorAll('.stamp-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            applyStamp(btn.dataset.stamp);
+            dom.viewport.focus();
+          });
+        });
+
+        dom.btnLoadDemo.addEventListener('click', loadDemoArt);
+
+        dom.btnClear.addEventListener('click', () => {
+          state.grid = createEmptyGrid(state.rows, state.cols);
+          state.cursorRow = 0;
+          state.cursorCol = 0;
+          renderAll();
+          showToast('Cleared ASCII grid', 'info');
+        });
+
+        dom.btnCopy.addEventListener('click', copyAsciiToClipboard);
+        dom.btnExport.addEventListener('click', exportAsciiTxt);
+
+        dom.btnFocusCanvas.addEventListener('click', () => {
+          dom.viewport.focus();
+          showToast('Canvas focused for keyboard entry', 'info');
+        });
+
+        dom.toastClose.addEventListener('click', () => {
+          dom.toastBanner.classList.add('hidden');
+        });
+      }
+
+      // =========================================================================
+      // BOOTSTRAP
+      // =========================================================================
+      window.addEventListener('DOMContentLoaded', () => {
+        state.grid = createEmptyGrid(state.rows, state.cols);
+        bindEvents();
+        renderPalette();
+        updateUndoRedoButtons();
+        loadDemoArt();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "dayOfYear": 0,
+  "pools": {
+    "dinner": ["Recipe D-001", "Recipe D-002"],
+    "breakfast": ["Recipe B-001", "Recipe B-002"],
+    "lunch": ["Recipe L-001", "Recipe L-002"],
+    "tips": ["Tip T-0001", "Tip T-0002"],
+    "fridgeAndDeals": [
+      {
+        "day": 1,
+        "fridgePrompt": "Use bell peppers, eggs, and cheddar before Thursday.",
+        "storeFocus": "Stater Bros. Weekly Ad & Digital Coupons",
+        "dealCategory": "Produce & Dairy Sale"
+      }
+    ]
+  }
+}

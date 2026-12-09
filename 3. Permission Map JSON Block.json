@@ -1,0 +1,35 @@
+{
+  "modulePermissions": {
+    "passkey_and_identity_registry": {
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read", "write_own_passkeys", "request_recovery"],
+      "general_user": ["read_own_account", "write_own_passkeys", "request_recovery"]
+    },
+    "system_policy_and_security_config": {
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read"],
+      "general_user": ["read"]
+    },
+    "audit_and_attribution_log": {
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read_own_activity"],
+      "general_user": ["read_own_activity"]
+    },
+    "esteemer_workspace": {
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read", "write"],
+      "general_user": ["none"]
+    },
+    "general_user_workspace": {
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read"],
+      "general_user": ["read", "write_own_scope"]
+    },
+    "ultraplay_and_whacker_0_1": {
+      "monetaryLedgerIncluded": false,
+      "root": ["read", "write", "admin"],
+      "esteemer": ["read", "write"],
+      "general_user": ["read", "write"]
+    }
+  }
+}

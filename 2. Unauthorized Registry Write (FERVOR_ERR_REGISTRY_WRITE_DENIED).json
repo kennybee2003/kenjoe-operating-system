@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "status": "rejected",
+  "error_code": "FERVOR_ERR_REGISTRY_WRITE_DENIED",
+  "request_id": "req-fervor-20261130-002",
+  "source_module": "FERVOR",
+  "target_boundary": "KENJOE_OS_PASSKEY_REGISTRY",
+  "ledger_isolated": true,
+  "reason": "FERVOR cannot directly write to the KenJoe OS passkey backup registry; route authorized registrations for full legal names or Esteemers joey and D through KenJoe OS."
+}

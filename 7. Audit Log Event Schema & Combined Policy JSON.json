@@ -1,0 +1,399 @@
+{
+  "policyName": "KenJoe OS Passkey, Access, Module Permissions & Audit Policy",
+  "version": "1.1.0",
+  "attribution": {
+    "primaryCreator": "Joe Solares Castaneda Jr.",
+    "coAuthor": "Ken Bradford",
+    "auditLoggingEnabled": true
+  },
+  "subsystemBoundaries": {
+    "ultraplay": {
+      "monetaryLedgerIncluded": false
+    },
+    "whacker_0_1": {
+      "monetaryLedgerIncluded": false
+    }
+  },
+  "roleTiers": [
+    {
+      "id": "root",
+      "name": "Root / Primary Authority",
+      "assignedUsers": [
+        "Joe Solares Castaneda Jr."
+      ],
+      "identityRequirement": "full_legal_name",
+      "allowGeneralSelfEnrollment": false,
+      "capabilities": [
+        "system_configuration",
+        "policy_management",
+        "audit_and_attribution_control",
+        "root_authorization"
+      ]
+    },
+    {
+      "id": "esteemer",
+      "name": "Esteemer",
+      "assignedAliases": [
+        "joey",
+        "D"
+      ],
+      "identityRequirement": "approved_esteemer_alias",
+      "allowGeneralSelfEnrollment": false,
+      "capabilities": [
+        "passkey_enrollment",
+        "esteemer_access",
+        "system_participation"
+      ]
+    },
+    {
+      "id": "general_user",
+      "name": "General User",
+      "assignedUsers": "all_other_registered_users",
+      "identityRequirement": "account_identifier_plus_passkey",
+      "allowGeneralSelfEnrollment": true,
+      "capabilities": [
+        "standard_sign_in",
+        "scoped_user_features",
+        "manage_own_passkeys"
+      ]
+    }
+  ],
+  "enrollmentRules": {
+    "openRegistrationForGeneralUsers": true,
+    "defaultTierOnSelfEnrollment": "general_user",
+    "protocol": "FIDO2_WebAuthn",
+    "requireVerifiedAccountBeforeBinding": true,
+    "minRecommendedPasskeysPerUser": 2,
+    "requireDeviceLabel": true,
+    "logEvents": [
+      "passkey_enrolled",
+      "passkey_renamed",
+      "passkey_revoked"
+    ]
+  },
+  "recoverySteps": [
+    {
+      "step": 1,
+      "action": "authenticate_with_backup_passkey",
+      "description": "Sign in using a secondary registered passkey on another device or synced passkey provider."
+    },
+    {
+      "step": 2,
+      "action": "verify_identity_and_role_approval",
+      "description": "Complete step-up identity verification and role-appropriate approval for Esteemer or Root accounts before issuing a replacement."
+    },
+    {
+      "step": 3,
+      "action": "enroll_replacement_and_revoke_old",
+      "description": "Register a new passkey in the registry, then immediately revoke any lost, stolen, or compromised passkeys."
+    },
+    {
+      "step": 4,
+      "action": "escalate_out_of_band_when_all_lost",
+      "description": "If no backup passkey remains, perform out-of-band verification with Root (Joe Solares Castaneda Jr.) or an authorized recovery path rather than security questions."
+    }
+  ],
+  "revocationAndLostDevice": {
+    "requireBackupBeforeRevokingLastKey": true,
+    "terminateSessionsOnSuspectedTheft": true,
+    "allowWeakFallbackQuestions": false,
+    "auditEvents": [
+      "lost_device_reported",
+      "passkey_revoked",
+      "active_sessions_terminated",
+      "replacement_passkey_enrolled",
+      "out_of_band_recovery_escalated"
+    ],
+    "byTier": {
+      "root": {
+        "holder": "Joe Solares Castaneda Jr.",
+        "recoveryPath": "backup_passkey_or_root_out_of_band",
+        "requiresExternalApproval": false
+      },
+      "esteemer": {
+        "holders": [
+          "joey",
+          "D"
+        ],
+        "recoveryPath": "backup_passkey_or_verified_root_assisted_recovery",
+        "requiresStepUpVerification": true
+      },
+      "general_user": {
+        "holders": "all_other_registered_users",
+        "recoveryPath": "backup_passkey_or_verified_out_of_band_recovery",
+        "requiresStepUpVerification": true
+      }
+    }
+  },
+  "modulePermissions": {
+    "passkey_and_identity_registry": {
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read",
+        "write_own_passkeys",
+        "request_recovery"
+      ],
+      "general_user": [
+        "read_own_account",
+        "write_own_passkeys",
+        "request_recovery"
+      ]
+    },
+    "system_policy_and_security_config": {
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read"
+      ],
+      "general_user": [
+        "read"
+      ]
+    },
+    "audit_and_attribution_log": {
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read_own_activity"
+      ],
+      "general_user": [
+        "read_own_activity"
+      ]
+    },
+    "esteemer_workspace": {
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read",
+        "write"
+      ],
+      "general_user": [
+        "none"
+      ]
+    },
+    "general_user_workspace": {
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read"
+      ],
+      "general_user": [
+        "read_own_scope",
+        "write_own_scope"
+      ]
+    },
+    "ultraplay_and_whacker_0_1": {
+      "monetaryLedgerIncluded": false,
+      "root": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "esteemer": [
+        "read",
+        "write"
+      ],
+      "general_user": [
+        "read",
+        "write"
+      ]
+    }
+  },
+  "auditLogEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "KenJoe OS Audit Log Event",
+    "type": "object",
+    "required": [
+      "eventId",
+      "timestamp",
+      "eventType",
+      "attribution",
+      "actor",
+      "module",
+      "action",
+      "outcome"
+    ],
+    "properties": {
+      "eventId": {
+        "type": "string"
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "eventType": {
+        "type": "string",
+        "enum": [
+          "passkey_enrolled",
+          "passkey_renamed",
+          "passkey_revoked",
+          "recovery_started",
+          "recovery_completed",
+          "recovery_escalated",
+          "active_sessions_terminated",
+          "module_action"
+        ]
+      },
+      "attribution": {
+        "type": "object",
+        "required": [
+          "primaryCreator",
+          "auditLoggingEnabled"
+        ],
+        "properties": {
+          "primaryCreator": {
+            "type": "string",
+            "const": "Joe Solares Castaneda Jr."
+          },
+          "coAuthor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auditLoggingEnabled": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "actor": {
+        "type": "object",
+        "required": [
+          "roleTier",
+          "identifier",
+          "authMethod"
+        ],
+        "properties": {
+          "roleTier": {
+            "type": "string",
+            "enum": [
+              "root",
+              "esteemer",
+              "general_user"
+            ]
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "authMethod": {
+            "type": "string",
+            "enum": [
+              "passkey_fido2_webauthn",
+              "verified_out_of_band_recovery",
+              "system_policy_engine"
+            ]
+          },
+          "stepUpVerified": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "module": {
+        "type": "string",
+        "enum": [
+          "passkey_and_identity_registry",
+          "system_policy_and_security_config",
+          "audit_and_attribution_log",
+          "esteemer_workspace",
+          "general_user_workspace",
+          "ultraplay_and_whacker_0_1"
+        ]
+      },
+      "action": {
+        "type": "string"
+      },
+      "target": {
+        "type": "object",
+        "properties": {
+          "accountIdentifier": {
+            "type": "string"
+          },
+          "targetRoleTier": {
+            "type": "string",
+            "enum": [
+              "root",
+              "esteemer",
+              "general_user"
+            ]
+          },
+          "credentialId": {
+            "type": "string"
+          },
+          "deviceLabel": {
+            "type": "string"
+          },
+          "remainingBackupPasskeys": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "terminatedSessionCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "recoveryContext": {
+        "type": "object",
+        "properties": {
+          "recoveryPath": {
+            "type": "string",
+            "enum": [
+              "backup_passkey_or_root_out_of_band",
+              "backup_passkey_or_verified_root_assisted_recovery",
+              "backup_passkey_or_verified_out_of_band_recovery"
+            ]
+          },
+          "allPriorPasskeysLost": {
+            "type": "boolean"
+          },
+          "approvedByRoot": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "subsystemGuardrails": {
+        "type": "object",
+        "properties": {
+          "monetaryLedgerIncluded": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "outcome": {
+        "type": "string",
+        "enum": [
+          "allowed",
+          "denied",
+          "escalated",
+          "completed"
+        ]
+      },
+      "reason": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  }
+}

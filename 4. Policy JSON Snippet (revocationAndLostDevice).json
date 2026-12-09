@@ -1,0 +1,31 @@
+{
+  "revocationAndLostDevice": {
+    "requireBackupBeforeRevokingLastKey": true,
+    "terminateSessionsOnSuspectedTheft": true,
+    "allowWeakFallbackQuestions": false,
+    "auditEvents": [
+      "lost_device_reported",
+      "passkey_revoked",
+      "active_sessions_terminated",
+      "replacement_passkey_enrolled",
+      "out_of_band_recovery_escalated"
+    ],
+    "byTier": {
+      "root": {
+        "holder": "Joe Solares Castaneda Jr.",
+        "recoveryPath": "backup_passkey_or_root_out_of_band",
+        "requiresExternalApproval": false
+      },
+      "esteemer": {
+        "holders": ["joey", "D"],
+        "recoveryPath": "backup_passkey_or_verified_root_assisted_recovery",
+        "requiresStepUpVerification": true
+      },
+      "general_user": {
+        "holders": "all_other_registered_users",
+        "recoveryPath": "backup_passkey_or_verified_out_of_band_recovery",
+        "requiresStepUpVerification": true
+      }
+    }
+  }
+}

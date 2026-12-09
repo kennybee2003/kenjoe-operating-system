@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KenJoe OS Audit Log Event",
+  "type": "object",
+  "required": [
+    "eventId",
+    "timestamp",
+    "eventType",
+    "attribution",
+    "actor",
+    "module",
+    "action",
+    "outcome"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "description": "Unique identifier for the audit log entry."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp in UTC when the event occurred."
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "passkey_enrolled",
+        "passkey_renamed",
+        "passkey_revoked",
+        "recovery_started",
+        "recovery_completed",
+        "recovery_escalated",
+        "active_sessions_terminated",
+        "module_action"
+      ]
+    },
+    "attribution": {
+      "type": "object",
+      "required": ["primaryCreator", "auditLoggingEnabled"],
+      "properties": {
+        "primaryCreator": {
+          "type": "string",
+          "const": "Joe Solares Castaneda Jr."
+        },
+        "coAuthor": {
+          "type": ["string", "null"]
+        },
+        "auditLoggingEnabled": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "actor": {
+      "type": "object",
+      "required": ["roleTier", "identifier", "authMethod"],
+      "properties": {
+        "roleTier": {
+          "type": "string",
+          "enum": ["root", "esteemer", "general_user"]
+        },
+        "identifier": {
+          "type": "string",
+          "description": "Full legal name for root, approved alias (joey or D) for esteemer, or user account identifier for general_user."
+        },
+        "authMethod": {
+          "type": "string",
+          "enum": [
+            "passkey_fido2_webauthn",
+            "verified_out_of_band_recovery",
+            "system_policy_engine"
+          ]
+        },
+        "stepUpVerified": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "module": {
+      "type": "string",
+      "enum": [
+        "passkey_and_identity_registry",
+        "system_policy_and_security_config",
+        "audit_and_attribution_log",
+        "esteemer_workspace",
+        "general_user_workspace",
+        "ultraplay_and_whacker_0_1"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "description": "Specific operation performed within the module."
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "accountIdentifier": {
+          "type": "string"
+        },
+        "targetRoleTier": {
+          "type": "string",
+          "enum": ["root", "esteemer", "general_user"]
+        },
+        "credentialId": {
+          "type": "string"
+        },
+        "deviceLabel": {
+          "type": "string"
+        },
+        "remainingBackupPasskeys": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "terminatedSessionCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "recoveryContext": {
+      "type": "object",
+      "properties": {
+        "recoveryPath": {
+          "type": "string",
+          "enum": [
+            "backup_passkey_or_root_out_of_band",
+            "backup_passkey_or_verified_root_assisted_recovery",
+            "backup_passkey_or_verified_out_of_band_recovery"
+          ]
+        },
+        "allPriorPasskeysLost": {
+          "type": "boolean"
+        },
+        "approvedByRoot": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "subsystemGuardrails": {
+      "type": "object",
+      "properties": {
+        "monetaryLedgerIncluded": {
+          "type": "boolean",
+          "const": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["allowed", "denied", "escalated", "completed"]
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

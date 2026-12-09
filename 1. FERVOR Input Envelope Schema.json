@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FervorInputEnvelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "module_target", "action", "payload"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "module_target": {
+      "type": "string",
+      "const": "FERVOR"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["status_query", "scoped_task_run", "boundary_check", "record_snapshot"]
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FervorRejectionRecord",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "error_code",
+    "request_id",
+    "source_module",
+    "target_boundary",
+    "ledger_isolated",
+    "reason"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "const": "rejected"
+    },
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "FERVOR_ERR_INVALID_SCHEMA",
+        "FERVOR_ERR_UNKNOWN_ACTION",
+        "FERVOR_ERR_REGISTRY_WRITE_DENIED",
+        "FERVOR_ERR_BOUNDARY_VIOLATION",
+        "FERVOR_ERR_LEDGER_DISALLOWED"
+      ]
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "source_module": {
+      "type": "string",
+      "const": "FERVOR"
+    },
+    "target_boundary": {
+      "type": "string",
+      "enum": [
+        "FERVOR_INPUT",
+        "KENJOE_OS_PASSKEY_REGISTRY",
+        "CRUCIBLE_OS_TELEMETRY",
+        "ULTRAPLAY_MEDIA",
+        "WHACKER_0_1_VISUALIZER"
+      ]
+    },
+    "ledger_isolated": {
+      "type": "boolean",
+      "const": true
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}

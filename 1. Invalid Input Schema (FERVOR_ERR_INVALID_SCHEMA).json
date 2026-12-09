@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "status": "rejected",
+  "error_code": "FERVOR_ERR_INVALID_SCHEMA",
+  "request_id": "req-fervor-20261130-001",
+  "source_module": "FERVOR",
+  "target_boundary": "FERVOR_INPUT",
+  "ledger_isolated": true,
+  "reason": "Missing required field 'action' and unexpected field 'raw_override' found in FERVOR input envelope."
+}
