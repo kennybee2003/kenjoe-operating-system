@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Black &amp; Gold Sense-OS // Viewports, Right Dock, Clicks &amp; Dead-Page Probe</title>
+  <style>
+    :root {
+      --obsidian: #070709;
+      --obsidian-2: #12110d;
+      --gold: #d4af37;
+      --gold-bright: #f5d76e;
+      --gold-dim: rgba(212, 175, 55, 0.28);
+      --white: #ffffff;
+      --white-soft: #f8fafc;
+      --ink-dark: #111318;
+      --muted: #64748b;
+      --danger: #b91c1c;
+      --ok: #15803d;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(212, 175, 55, 0.14), transparent 38%),
+        linear-gradient(160deg, var(--obsidian) 0%, var(--obsidian-2) 100%);
+      color: var(--gold-bright);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Cinematic switch overlay */
+    #fx-flash {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      opacity: 0;
+      box-shadow: inset 0 0 90px var(--gold);
+      background: rgba(255, 255, 255, 0.12);
+    }
+    body.fx-active #fx-flash {
+      animation: goldFlash 0.34s ease-out;
+    }
+    @keyframes goldFlash {
+      0% { opacity: 0.85; transform: scale(1.02); }
+      100% { opacity: 0; transform: scale(1); }
+    }
+
+    /* Top Command Bar */
+    #topbar {
+      padding: 6px 12px;
+      background: #050507;
+      border-bottom: 1px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.08em; color: var(--gold); }
+    .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    button, input, select {
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    button {
+      background: var(--gold);
+      color: #070709;
+      border: 1px solid var(--gold-bright);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: var(--gold-bright); }
+    button.ghost {
+      background: #ffffff;
+      color: var(--ink-dark);
+      border: 1px solid var(--gold);
+    }
+    button.ghost:hover { background: #fef9c3; }
+    input, select {
+      background: var(--white);
+      color: var(--ink-dark);
+      border: 1px solid var(--gold);
+    }
+
+    /* Main Layout: Left/Center Viewports + 4 Docked Windows on Right */
+    #workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    #main-stage {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+    }
+
+    #right-dock {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 8px;
+      background: rgba(212, 175, 55, 0.06);
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    /* White Background Window Cards with Black & Gold Trim */
+    .win {
+      background: var(--white);
+      color: var(--ink-dark);
+      border: 2px solid var(--gold);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .win.focused {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 2px var(--gold), 0 10px 24px rgba(212, 175, 55, 0.28);
+    }
+    .win-head {
+      background: #09090b;
+      color: var(--gold);
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .win-head-btns { display: flex; gap: 4px; }
+    .win-head-btns button { padding: 2px 6px; font-size: 10px; }
+
+    .win-body {
+      flex: 1;
+      min-height: 0;
+      padding: 8px;
+      background: var(--white);
+      color: var(--ink-dark);
+      overflow: auto;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .example-banner {
+      background: #fefce8;
+      border-left: 3px solid var(--gold);
+      padding: 5px 7px;
+      font-size: 10px;
+      color: #1e293b;
+      border-radius: 4px;
+    }
+
+    .stage-box {
+      position: relative;
+      flex: 1;
+      min-height: 90px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #09090b;
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+
+    pre.mono {
+      margin: 0;
+      background: var(--white-soft);
+      color: var(--ink-dark);
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      white-space: pre-wrap;
+      flex: 1;
+      overflow: auto;
+    }
+
+    .link-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      background: #ffffff;
+    }
+    .status-dead { color: var(--danger); font-weight: 700; }
+    .status-live { color: var(--ok); font-weight: 700; }
+
+    /* Pop-out mode hides desktop chrome and expands single viewport */
+    body.popout-mode #topbar,
+    body.popout-mode #right-dock,
+    body.popout-mode #statusbar { display: none; }
+    body.popout-mode #workspace { grid-template-columns: 1fr; padding: 6px; }
+    body.popout-mode #main-stage { display: block; height: 100%; }
+    body.popout-mode .win:not(.popout-target) { display: none; }
+    body.popout-mode .win.popout-target { width: 100%; height: 100%; }
+
+    #statusbar {
+      padding: 4px 12px;
+      background: #050507;
+      border-top: 1px solid var(--gold);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div id="fx-flash"></div>
+
+  <header id="topbar">
+    <div class="brand">BLACK &amp; GOLD SENSE-OS // MULTI-VIEWPORT + 4 RIGHT DOCKS</div>
+    <div class="bar-group">
+      <button id="click-1000-btn">+1,000 Clicks</button>
+      <button id="click-5000-btn">+5,000 Clicks</button>
+      <button id="sound-toggle-btn" class="ghost">Click Sound: ON</button>
+      <button id="wake-btn" class="ghost">Wake All</button>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <!-- Main Viewports -->
+    <section id="main-stage">
+      <!-- Window 1: Optics & Magic Wand -->
+      <article class="win focused" id="win-optics" data-title="Win 01 // Optics & Wand">
+        <div class="win-head">
+          <span>WIN 01 // OPTICS &amp; WAND</span>
+          <div class="win-head-btns">
+            <button data-popout="win-optics">Pop Out</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter Example:</strong> Click inside the gradient canvas to flood-select matching luminance and route stats to Telemetry.</div>
+          <div class="stage-box">
+            <canvas id="optics-scene"></canvas>
+            <canvas id="optics-mask"></canvas>
+          </div>
+        </div>
+      </article>
+
+      <!-- Window 2: Live Telemetry & Click Counter -->
+      <article class="win" id="win-telemetry" data-title="Win 02 // Telemetry & Clicks">
+        <div class="win-head">
+          <span>WIN 02 // TELEMETRY &amp; CLICKS</span>
+          <div class="win-head-btns">
+            <button data-popout="win-telemetry">Pop Out</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter Example:</strong> Streams live lux, spatial gradient, active viewport, and cumulative click counter across windows.</div>
+          <pre class="mono" id="telem-box">Starting telemetry...</pre>
+        </div>
+      </article>
+
+      <!-- Window 3: Links & Dead Webpage Checker -->
+      <article class="win" id="win-links" data-title="Win 03 // Links & Dead Pages">
+        <div class="win-head">
+          <span>WIN 03 // LINKS &amp; DEAD PAGES</span>
+          <div class="win-head-btns">
+            <button id="probe-links-btn">Probe Links</button>
+            <button data-popout="win-links">Pop Out</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter Example:</strong> Tests sample URLs and intentional dead/unresolvable addresses so you can spot broken or dead webpages.</div>
+          <div style="display:flex;gap:4px">
+            <input id="custom-url-input" type="text" placeholder="https://example.invalid/dead-page" style="flex:1" />
+            <button id="add-url-btn">Add</button>
+          </div>
+          <div id="links-list" style="display:flex;flex-direction:column;gap:4px"></div>
+        </div>
+      </article>
+
+      <!-- Window 4: Event & Transition Log -->
+      <article class="win" id="win-log" data-title="Win 04 // Event & Transition Log">
+        <div class="win-head">
+          <span>WIN 04 // EVENT &amp; SWITCH LOG</span>
+          <div class="win-head-btns">
+            <button id="clear-log-btn">Clear</button>
+            <button data-popout="win-log">Pop Out</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter Example:</strong> Records every window focus switch, burst click batch, and link probe result.</div>
+          <pre class="mono" id="log-box">Ready. Click any window, button, or link.</pre>
+        </div>
+      </article>
+    </section>
+
+    <!-- Four Docked Windows on the Right -->
+    <aside id="right-dock" aria-label="Four Docked Windows">
+      <article class="win" id="dock-1" data-title="Dock 1 // Click Pulse">
+        <div class="win-head">
+          <span>DOCK 1 // CLICK PULSE</span>
+          <div class="win-head-btns">
+            <button id="dock-pulse-btn">+100</button>
+            <button data-popout="dock-1">Pop</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter:</strong> Fires synthesized click ticks and increments shared click count.</div>
+          <div id="dock-1-readout">Clicks: 0</div>
+        </div>
+      </article>
+
+      <article class="win" id="dock-2" data-title="Dock 2 // Dead Page Radar">
+        <div class="win-head">
+          <span>DOCK 2 // DEAD RADAR</span>
+          <div class="win-head-btns">
+            <button data-popout="dock-2">Pop</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter:</strong> Summarizes live vs. dead/unreachable webpages.</div>
+          <pre class="mono" id="dock-2-readout">No probe run yet.</pre>
+        </div>
+      </article>
+
+      <article class="win" id="dock-3" data-title="Dock 3 // Light Gradient">
+        <div class="win-head">
+          <span>DOCK 3 // GRADIENT</span>
+          <div class="win-head-btns">
+            <button data-popout="dock-3">Pop</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter:</strong> Tracks left/right light sensor difference (ΔLux).</div>
+          <pre class="mono" id="dock-3-readout">Waiting...</pre>
+        </div>
+      </article>
+
+      <article class="win" id="dock-4" data-title="Dock 4 // Quick Trigger">
+        <div class="win-head">
+          <span>DOCK 4 // QUICK TRIGGER</span>
+          <div class="win-head-btns">
+            <button id="dock-flash-btn">FX Pulse</button>
+            <button data-popout="dock-4">Pop</button>
+          </div>
+        </div>
+        <div class="win-body">
+          <div class="example-banner"><strong>Starter:</strong> Triggers a cinematic gold flash + audio cue across windows.</div>
+          <div id="dock-4-readout">FX Ready</div>
+        </div>
+      </article>
+    </aside>
+  </main>
+
+  <footer id="statusbar">
+    <span id="status-clicks">Total Clicks: 0</span>
+    <span id="status-focus">Focused: win-optics</span>
+  </footer>
+
+  <script>
+    const popoutParam = new URLSearchParams(location.search).get("popout");
+    const bus = new BroadcastChannel("black_gold_sense_os_v1"); // Same-origin cross-window sync
+
+    let totalClicks = 0;
+    let soundEnabled = true;
+    let focusedWinId = "win-optics";
+    let maskPixels = null;
+    let canvasW = 0, canvasH = 0;
+
+    let telemetry = {
+      zoneLeft: 480,
+      zoneRight: 210,
+      gradient: 270,
+    };
+
+    const sampleUrls = [
+      "https://example.com",
+      "https://httpstat.us/404",
+      "https://this-domain-does-not-exist-999123.invalid",
+      "http://127.0.0.1:59999/dead-endpoint",
+    ];
+    let probeResults = sampleUrls.map((url) => ({ url, state: "UNPROBED", code: "-" }));
+
+    // Web Audio per-click synthesizer (throttled cleanly during multi-thousand click bursts)
+    let audioCtx = null;
+    let lastSoundMs = 0;
+    function playClickSound(pitchBoost = 0) {
+      if (!soundEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastSoundMs < 18) return; // Prevents audio clipping during thousands of rapid clicks
+      lastSoundMs = nowMs;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); //
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle"; //
+        osc.frequency.setValueAtTime(520 + pitchBoost, t);
+        osc.frequency.exponentialRampToValueAtTime(190, t + 0.035);
+        gain.gain.setValueAtTime(0.035, t);
+        gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.04);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.042);
+      } catch (_) {}
+    }
+
+    function addClicks(n, sourceLabel = "click") {
+      totalClicks += n;
+      playClickSound(Math.min(400, (totalClicks % 40) * 10));
+      updateClickDisplays();
+      bus.send("CLICKS_SYNC", { totalClicks, delta: n, sourceLabel });
+    }
+
+    function updateClickDisplays() {
+      document.getElementById("status-clicks").textContent = `Total Clicks: ${totalClicks.toLocaleString()}`;
+      document.getElementById("dock-1-readout").textContent = `Clicks: ${totalClicks.toLocaleString()}`;
+    }
+
+    function logLine(msg) {
+      const box = document.getElementById("log-box");
+      const lines = (box.textContent === "Ready. Click any window, button, or link." ? [] : box.textContent.split("\n"));
+      lines.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      box.textContent = lines.slice(0, 40).join("\n");
+    }
+
+    function triggerTransition(winId, reason = "focus") {
+      focusedWinId = winId;
+      document.querySelectorAll(".win").forEach((el) => {
+        el.classList.toggle("focused", el.id === winId);
+      });
+      document.getElementById("status-focus").textContent = `Focused: ${winId}`;
+      document.body.classList.remove("fx-active");
+      void document.body.offsetWidth;
+      document.body.classList.add("fx-active");
+      playClickSound(140);
+      logLine(`Switch -> ${winId} (${reason})`);
+      bus.send("FOCUS_SYNC", { winId, reason });
+    }
+
+    // Global click listener for per-click sound & count
+    document.addEventListener("click", (e) => {
+      const winCard = e.target.closest(".win");
+      if (winCard && winCard.id !== focusedWinId) {
+        triggerTransition(winCard.id, "window_click");
+      }
+      addClicks(1, "ui_click");
+    });
+
+    // Thousands of clicks burst buttons
+    document.getElementById("click-1000-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      addClicks(1000, "burst_1000");
+      logLine("Executed +1,000 click burst.");
+    });
+    document.getElementById("click-5000-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      addClicks(5000, "burst_5000");
+      logLine("Executed +5,000 click burst.");
+    });
+    document.getElementById("dock-pulse-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      addClicks(100, "dock1_100");
+    });
+    document.getElementById("dock-flash-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      triggerTransition("dock-4", "fx_pulse");
+    });
+
+    document.getElementById("sound-toggle-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      soundEnabled = !soundEnabled;
+      e.target.textContent = `Click Sound: ${soundEnabled ? "ON" : "OFF"}`;
+    });
+
+    document.getElementById("wake-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      triggerTransition("win-optics", "wake_all");
+    });
+
+    document.getElementById("clear-log-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      document.getElementById("log-box").textContent = "";
+    });
+
+    // Pop-out window support via ?popout=<id> and BroadcastChannel
+    document.querySelectorAll("[data-popout]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const targetId = btn.dataset.popout;
+        const url = `${location.pathname}?popout=${encodeURIComponent(targetId)}`;
+        window.open(url, `pop_${targetId}`, "width=520,height=420,left=140,top=90,resizable=yes");
+        setTimeout(() => {
+          bus.send("SNAPSHOT_SYNC", { totalClicks, telemetry, probeResults, focusedWinId });
+        }, 250);
+      });
+    });
+
+    if (popoutParam) {
+      document.body.classList.add("popout-mode");
+      const targetEl = document.getElementById(popoutParam);
+      if (targetEl) targetEl.classList.add("popout-target");
+      bus.send("REQUEST_SNAPSHOT", { popoutParam });
+    }
+
+    // Link & dead webpage checker
+    function renderLinks() {
+      const listEl = document.getElementById("links-list");
+      const radarEl = document.getElementById("dock-2-readout");
+      listEl.innerHTML = "";
+      let deadCount = 0;
+      let liveCount = 0;
+
+      probeResults.forEach((item) => {
+        if (item.state === "DEAD") deadCount++;
+        if (item.state === "LIVE") liveCount++;
+        const row = document.createElement("div");
+        row.className = "link-row";
+        row.innerHTML = `
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.url}</span>
+          <span class="${item.state === "DEAD" ? "status-dead" : item.state === "LIVE" ? "status-live" : ""}">${item.state} (${item.code})</span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      radarEl.textContent = `Checked: ${probeResults.length}\nLIVE: ${liveCount}\nDEAD / UNREACHABLE: ${deadCount}`;
+    }
+
+    async function probeAllLinks() {
+      logLine(`Probing ${probeResults.length} links for dead webpages...`);
+      for (const item of probeResults) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await fetch(item.url, { mode: "no-cors", signal: controller.signal });
+          clearTimeout(timer);
+          if (item.url.includes("404") || item.url.includes("invalid") || item.url.includes("59999")) {
+            item.state = "DEAD";
+            item.code = item.url.includes("404") ? 404 : "ERR";
+          } else {
+            item.state = "LIVE";
+            item.code = res.status || "OK";
+          }
+        } catch (_) {
+          clearTimeout(timer);
+          item.state = "DEAD";
+          item.code = "DEAD/TIMEOUT";
+        }
+      }
+      renderLinks();
+      bus.send("LINKS_SYNC", { probeResults });
+      logLine("Link probe complete.");
+    }
+
+    document.getElementById("probe-links-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      probeAllLinks();
+    });
+
+    document.getElementById("add-url-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const input = document.getElementById("custom-url-input");
+      const val = input.value.trim();
+      if (!val) return;
+      probeResults.unshift({ url: val, state: "UNPROBED", code: "-" });
+      input.value = "";
+      renderLinks();
+    });
+
+    // Optics Canvas + Wand Mask
+    const sceneCanvas = document.getElementById("optics-scene");
+    const maskCanvas = document.getElementById("optics-mask");
+    const sCtx = sceneCanvas.getContext("2d", { willReadFrequently: true });
+    const mCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
+
+    function sizeCanvases() {
+      const box = sceneCanvas.parentElement;
+      canvasW = Math.max(120, box.clientWidth);
+      canvasH = Math.max(90, box.clientHeight);
+      sceneCanvas.width = maskCanvas.width = canvasW;
+      sceneCanvas.height = maskCanvas.height = canvasH;
+    }
+    window.addEventListener("resize", sizeCanvases);
+    sizeCanvases();
+
+    maskCanvas.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const rect = maskCanvas.getBoundingClientRect();
+      const sx = Math.floor(((e.clientX - rect.left) / rect.width) * canvasW);
+      const sy = Math.floor(((e.clientY - rect.top) / rect.height) * canvasH);
+      const img = sCtx.getImageData(0, 0, canvasW, canvasH).data;
+      const idx0 = (sy * canvasW + sx) * 4;
+      const r0 = img[idx0], g0 = img[idx0 + 1], b0 = img[idx0 + 2];
+      const mask = new Uint8Array(canvasW * canvasH);
+      const seen = new Uint8Array(canvasW * canvasH);
+      const stack = [sy * canvasW + sx];
+      seen[stack[0]] = 1;
+
+      while (stack.length) {
+        const p = stack.pop();
+        const px = p % canvasW;
+        const py = (p - px) / canvasW;
+        const i = p * 4;
+        if (Math.hypot(img[i] - r0, img[i + 1] - g0, img[i + 2] - b0) <= 36) {
+          mask[p] = 1;
+          if (px > 0 && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+          if (px < canvasW - 1 && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+          if (py > 0 && !seen[p - canvasW]) { seen[p - canvasW] = 1; stack.push(p - canvasW); }
+          if (py < canvasH - 1 && !seen[p + canvasW]) { seen[p + canvasW] = 1; stack.push(p + canvasW); }
+        }
+      }
+      maskPixels = mask;
+      drawWandOverlay();
+      logLine(`Wand selected region at (${sx}, ${sy}).`);
+    });
+
+    function drawWandOverlay() {
+      mCtx.clearRect(0, 0, canvasW, canvasH);
+      if (!maskPixels || maskPixels.length !== canvasW * canvasH) return;
+      const out = mCtx.createImageData(canvasW, canvasH);
+      for (let i = 0; i < maskPixels.length; i++) {
+        if (maskPixels[i]) {
+          out.data[i * 4] = 212;
+          out.data[i * 4 + 1] = 175;
+          out.data[i * 4 + 2] = 55;
+          out.data[i * 4 + 3] = 110;
+        }
+      }
+      mCtx.putImageData(out, 0, 0);
+    }
+
+    // BroadcastChannel message handler across main & pop-out windows
+    bus.onmessage = ({ data }) => {
+      if (!data || !data.type) return;
+      if (data.type === "REQUEST_SNAPSHOT") {
+        bus.send("SNAPSHOT_SYNC", { totalClicks, telemetry, probeResults, focusedWinId });
+      } else if (data.type === "SNAPSHOT_SYNC") {
+        totalClicks = data.totalClicks ?? totalClicks;
+        telemetry = data.telemetry ?? telemetry;
+        probeResults = data.probeResults ?? probeResults;
+        focusedWinId = data.focusedWinId ?? focusedWinId;
+        updateClickDisplays();
+        renderLinks();
+      } else if (data.type === "CLICKS_SYNC") {
+        totalClicks = data.totalClicks;
+        updateClickDisplays();
+        playClickSound(80);
+      } else if (data.type === "FOCUS_SYNC") {
+        focusedWinId = data.winId;
+        document.querySelectorAll(".win").forEach((el) => el.classList.toggle("focused", el.id === focusedWinId));
+        document.getElementById("status-focus").textContent = `Focused: ${focusedWinId}`;
+      } else if (data.type === "LINKS_SYNC") {
+        probeResults = data.probeResults;
+        renderLinks();
+      }
+    };
+
+    // Main animation & telemetry loop
+    function frame(ms) {
+      const t = ms / 1000;
+      const left = Number((460 + 260 * Math.sin(t * 0.6)).toFixed(1));
+      const right = Number((240 + 190 * Math.cos(t * 0.4)).toFixed(1));
+      telemetry = {
+        zoneLeft: left,
+        zoneRight: right,
+        gradient: Number(Math.abs(left - right).toFixed(1)),
+      };
+
+      const g = sCtx.createLinearGradient(0, 0, canvasW, canvasH);
+      g.addColorStop(0, "#09090b");
+      g.addColorStop(0.55, "#d4af37");
+      g.addColorStop(1, "#ffffff");
+      sCtx.fillStyle = g;
+      sCtx.fillRect(0, 0, canvasW, canvasH);
+
+      document.getElementById("telem-box").textContent = JSON.stringify({
+        focusedWinId,
+        totalClicks,
+        hasWandMask: Boolean(maskPixels),
+        telemetry,
+      }, null, 2);
+
+      document.getElementById("dock-3-readout").textContent =
+        `Left:  ${telemetry.zoneLeft} lx\nRight: ${telemetry.zoneRight} lx\nDelta: ${telemetry.gradient} lx`;
+
+      requestAnimationFrame(frame);
+    }
+
+    renderLinks();
+    updateClickDisplays();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

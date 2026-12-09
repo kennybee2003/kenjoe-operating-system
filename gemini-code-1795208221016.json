@@ -1,0 +1,16 @@
+{
+  "name": "cyber_ring_01",
+  "audio": {
+    "attack": 0.72,
+    "release": 0.15,
+    "flux_threshold_k": 1.6,
+    "min_beat_interval": 0.12,
+    "impulse_decay": 0.85
+  },
+  "uniforms": {
+    "uGain": 1.25,
+    "uWarp": 1.4,
+    "uPrimaryColor": "#38bdf8",
+    "uAccentColor": "#fb7185"
+  }
+}

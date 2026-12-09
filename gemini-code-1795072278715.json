@@ -1,0 +1,31 @@
+{
+  "system": "HB7E+ AlphaTransformatix",
+  "controller": "KenJoe OS / CRUCIBLE OS",
+  "initial_state": "S0_GROUND_DRIVE",
+  "states": [
+    "S0_GROUND_DRIVE",
+    "S1_PRE_SHIFT_HOLD",
+    "S2_SHIFT_EXPAND",
+    "S3_FLIGHT_HOVER",
+    "S4_SHIFT_RETRACT",
+    "S5_SAFE_FAULT_HOLD"
+  ],
+  "telemetry_channels": [
+    "imu.pitch_roll_yaw_deg",
+    "chassis.ground_speed_kmh",
+    "actuators.origami_angle_deg",
+    "tensegrity.tension_load_kn",
+    "locks.hard_latch_engaged",
+    "cg.offset_mm",
+    "propulsion.power_reserve_pct"
+  ],
+  "transitions": [
+    { "from": "S0_GROUND_DRIVE", "to": "S1_PRE_SHIFT_HOLD", "event": "CMD_REQUEST_FLIGHT_SHIFT" },
+    { "from": "S1_PRE_SHIFT_HOLD", "to": "S2_SHIFT_EXPAND", "event": "EVT_PRECHECK_PASSED" },
+    { "from": "S2_SHIFT_EXPAND", "to": "S3_FLIGHT_HOVER", "event": "EVT_DEPLOY_LOCKED" },
+    { "from": "S3_FLIGHT_HOVER", "to": "S4_SHIFT_RETRACT", "event": "CMD_REQUEST_GROUND_SHIFT" },
+    { "from": "S4_SHIFT_RETRACT", "to": "S0_GROUND_DRIVE", "event": "EVT_GROUND_LOCKED" },
+    { "from": "S2_SHIFT_EXPAND", "to": "S4_SHIFT_RETRACT", "event": "CMD_ABORT_EXPAND_TO_GROUND" },
+    { "from": "S4_SHIFT_RETRACT", "to": "S2_SHIFT_EXPAND", "event": "CMD_ABORT_RETRACT_TO_HOVER" }
+  ]
+}

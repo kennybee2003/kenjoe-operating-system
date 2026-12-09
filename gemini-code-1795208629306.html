@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whacker 0.1 — Live Inspector &amp; Control Console</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070910;
+      color: #e2e8f5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      padding: 20px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      margin-bottom: 18px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(251, 191, 36, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+    .badge.ok {
+      background: rgba(52, 211, 153, 0.15);
+      color: #34d399;
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .badge.err {
+      background: rgba(248, 113, 113, 0.15);
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: rgba(15, 20, 34, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      margin-bottom: 12px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .metric {
+      background: rgba(7, 9, 16, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .metric .label { font-size: 11px; color: #94a3b8; }
+    .metric .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    #bars-canvas {
+      width: 100%;
+      height: 150px;
+      display: block;
+      background: rgba(7, 9, 16, 0.7);
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    input[type="range"] { flex: 1; accent-color: #38bdf8; }
+    input[type="color"] {
+      width: 44px;
+      height: 26px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    button {
+      background: #1d4ed8;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #2563eb; }
+    button.secondary {
+      background: rgba(148, 163, 184, 0.16);
+      color: #e2e8f5;
+    }
+    button.secondary:hover { background: rgba(148, 163, 184, 0.26); }
+    #event-log {
+      height: 170px;
+      overflow-y: auto;
+      background: rgba(7, 9, 16, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .log-line { margin-bottom: 4px; color: #cbd5e1; }
+    .log-beat { color: #38bdf8; }
+    .log-wkr { color: #34d399; }
+    .log-err { color: #f87171; }
+    a { color: #60a5fa; text-decoration: none; font-size: 12px; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>WHACKER 0.1</strong> // Live 32-Band &amp; Hot-Reload Console
+      <div style="margin-top: 4px;">
+        <a href="/" target="_blank">Open Full-Screen WebGL Viewport (/index.html) →</a>
+      </div>
+    </div>
+    <span id="conn-badge" class="badge">CONNECTING...</span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Audio &amp; Beat Telemetry</h2>
+      <div class="metrics">
+        <div class="metric"><div class="label">BPM</div><div id="m-bpm" class="val">--</div></div>
+        <div class="metric"><div class="label">BASS</div><div id="m-bass" class="val">0.00</div></div>
+        <div class="metric"><div class="label">IMPULSE</div><div id="m-impulse" class="val">0.00</div></div>
+        <div class="metric"><div class="label">MID</div><div id="m-mid" class="val">0.00</div></div>
+        <div class="metric"><div class="label">TREBLE</div><div id="m-treble" class="val">0.00</div></div>
+        <div class="metric"><div class="label">FLUX</div><div id="m-flux" class="val">0.00</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live Uniform Overrides (Over /ws)</h2>
+      <div class="control-row">
+        <label for="u-gain">uGain</label>
+        <input id="u-gain" type="range" min="0.2" max="2.5" step="0.05" value="1.2" />
+        <span id="v-gain">1.20</span>
+      </div>
+      <div class="control-row">
+        <label for="u-bloom">uBloomStrength</label>
+        <input id="u-bloom" type="range" min="0.0" max="2.2" step="0.05" value="0.9" />
+        <span id="v-bloom">0.90</span>
+      </div>
+      <div class="control-row">
+        <label for="u-decay">uFeedbackDecay</label>
+        <input id="u-decay" type="range" min="0.0" max="0.95" step="0.01" value="0.86" />
+        <span id="v-decay">0.86</span>
+      </div>
+      <div class="control-row">
+        <label for="u-primary">Primary / Accent</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input id="u-primary" type="color" value="#38bdf8" />
+          <input id="u-accent" type="color" value="#fb7185" />
+          <button id="btn-send-uniforms" type="button">Push Uniforms</button>
+          <button id="btn-ping" class="secondary" type="button">Ping</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-bottom: 16px;">
+    <h2>32-Band Logarithmic Spectrum</h2>
+    <canvas id="bars-canvas" width="960" height="150"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>WebSocket &amp; .wkr Reload Stream</h2>
+    <div id="event-log"></div>
+  </section>
+
+  <script>
+    const badgeEl = document.getElementById("conn-badge");
+    const logEl = document.getElementById("event-log");
+    const canvas = document.getElementById("bars-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const mBpm = document.getElementById("m-bpm");
+    const mBass = document.getElementById("m-bass");
+    const mImpulse = document.getElementById("m-impulse");
+    const mMid = document.getElementById("m-mid");
+    const mTreble = document.getElementById("m-treble");
+    const mFlux = document.getElementById("m-flux");
+
+    const gainInput = document.getElementById("u-gain");
+    const bloomInput = document.getElementById("u-bloom");
+    const decayInput = document.getElementById("u-decay");
+    const primaryInput = document.getElementById("u-primary");
+    const accentInput = document.getElementById("u-accent");
+
+    gainInput.addEventListener("input", () => {
+      document.getElementById("v-gain").textContent = Number(gainInput.value).toFixed(2);
+    });
+    bloomInput.addEventListener("input", () => {
+      document.getElementById("v-bloom").textContent = Number(bloomInput.value).toFixed(2);
+    });
+    decayInput.addEventListener("input", () => {
+      document.getElementById("v-decay").textContent = Number(decayInput.value).toFixed(2);
+    });
+
+    let latestBands = new Array(32).fill(0);
+    let socket = null;
+
+    function appendLog(text, cls = "") {
+      const div = document.createElement("div");
+      div.className = `log-line ${cls}`;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+      logEl.prepend(div);
+      while (logEl.children.length > 80) {
+        logEl.removeChild(logEl.lastChild);
+      }
+    }
+
+    function drawBars(bands) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const count = bands.length || 32;
+      const gap = 4;
+      const barW = Math.max(4, (w - gap * (count + 1)) / count);
+
+      for (let i = 0; i < count; i++) {
+        const val = Math.max(0, Math.min(1, bands[i] || 0));
+        const barH = val * (h - 16);
+        const x = gap + i * (barW + gap);
+        const y = h - 8 - barH;
+
+        const grad = ctx.createLinearGradient(0, h - 8, 0, 8);
+        grad.addColorStop(0, "#2563eb");
+        grad.addColorStop(0.65, "#38bdf8");
+        grad.addColorStop(1, "#fb7185");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, barW, barH);
+      }
+    }
+
+    function connect() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const host = location.host || "localhost:8000";
+      socket = new WebSocket(`${proto}//${host}/ws`);
+
+      socket.addEventListener("open", () => {
+        badgeEl.className = "badge ok";
+        badgeEl.textContent = "WS CONNECTED";
+        appendLog("Connected to Whacker 0.1 /ws", "log-wkr");
+      });
+
+      socket.addEventListener("message", (ev) => {
+        let msg;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === "audio_32" && msg.data) {
+          const d = msg.data;
+          if (Array.isArray(d.bands)) latestBands = d.bands;
+          mBpm.textContent = d.bpm != null ? String(d.bpm) : "--";
+          mBass.textContent = (d.bass ?? 0).toFixed(2);
+          mImpulse.textContent = (d.beat_impulse ?? 0).toFixed(2);
+          mMid.textContent = (d.mid ?? 0).toFixed(2);
+          mTreble.textContent = (d.treble ?? 0).toFixed(2);
+          mFlux.textContent = (d.spectral_flux ?? 0).toFixed(2);
+        } else if (msg.type === "beat_event") {
+          appendLog(
+            `BEAT onset | bass_flux=${(msg.bass_flux ?? 0).toFixed(2)} | bpm=${msg.bpm ?? "--"}`,
+            "log-beat"
+          );
+        } else if (msg.type === "wkr_reload") {
+          appendLog(`WKR reloaded: ${msg.file || "scene"}`, "log-wkr");
+        } else if (msg.type === "wkr_error") {
+          appendLog(`WKR error: ${msg.error}`, "log-err");
+        } else if (msg.type === "pong") {
+          appendLog("Pong received from server");
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        badgeEl.className = "badge";
+        badgeEl.textContent = "RECONNECTING...";
+        setTimeout(connect, 1000);
+      });
+
+      socket.addEventListener("error", () => {
+        badgeEl.className = "badge err";
+        badgeEl.textContent = "WS ERROR";
+        socket.close();
+      });
+    }
+
+    document.getElementById("btn-send-uniforms").addEventListener("click", () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(
+        JSON.stringify({
+          type: "uniform_override",
+          uniforms: {
+            uGain: Number(gainInput.value),
+            uBloomStrength: Number(bloomInput.value),
+            uFeedbackDecay: Number(decayInput.value),
+            uPrimaryColor: primaryInput.value,
+            uAccentColor: accentInput.value,
+          },
+        })
+      );
+      appendLog("Sent live uniform_override over /ws");
+    });
+
+    document.getElementById("btn-ping").addEventListener("click", () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ type: "ping" }));
+    });
+
+    function loop() {
+      drawBars(latestBands);
+      requestAnimationFrame(loop);
+    }
+
+    connect();
+    loop();
+  </script>
+</body>
+</html>

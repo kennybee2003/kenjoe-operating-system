@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Space Lux Lume Sense-OS // Splash Loader, 1K/5K Clicks &amp; Secret Panels</title>
+  <style>
+    :root {
+      --bg-deep: #04050e;
+      --bg-nebula: #0c1028;
+      --lux-cyan: #38bdf8;
+      --lume-gold: #fde047;
+      --lume-violet: #c084fc;
+      --lume-emerald: #34d399;
+      --white: #ffffff;
+      --ink: #0f172a;
+      --rainbow: linear-gradient(90deg, #38bdf8, #818cf8, #e879f9, #fde047, #34d399);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      color: #f8fafc;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(56, 189, 248, 0.22), transparent 38%),
+        radial-gradient(circle at 80% 24%, rgba(192, 132, 252, 0.2), transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(253, 224, 71, 0.14), transparent 45%),
+        linear-gradient(165deg, var(--bg-deep) 0%, var(--bg-nebula) 100%);
+    }
+
+    /* Opening Splash Screen + Loading Bar */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.24), transparent 45%),
+        radial-gradient(circle at 75% 70%, rgba(253, 224, 71, 0.16), transparent 40%),
+        #03040a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splash-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-title {
+      font-size: clamp(24px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      background: var(--rainbow);
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    .splash-sub {
+      color: #cbd5e1;
+      font-size: 13px;
+      max-width: 520px;
+    }
+    .loader-track {
+      width: min(460px, 88vw);
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      overflow: hidden;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.25);
+    }
+    #loader-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--rainbow);
+      transition: width 0.08s linear;
+    }
+    #loader-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--lume-gold);
+    }
+
+    /* Top Bar */
+    #topbar {
+      padding: 6px 10px;
+      background: rgba(4, 5, 14, 0.92);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .brand {
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: var(--rainbow);
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    .bar-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+    button, input {
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    button {
+      background: #111836;
+      color: #f8fafc;
+      border: 1px solid var(--lux-cyan);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #1b2754; border-color: var(--lume-gold); }
+    button.burst {
+      background: var(--rainbow);
+      color: #05060f;
+      border-color: #ffffff;
+    }
+    button.secret-btn {
+      border-color: var(--lume-violet);
+      color: #f3e8ff;
+    }
+    input {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--lume-gold);
+    }
+
+    /* Main Workspace + Right Dock */
+    #workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 10px;
+      padding: 10px;
+    }
+    #stage-grid {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      grid-auto-rows: minmax(180px, 1fr);
+      gap: 10px;
+      overflow: auto;
+    }
+    #right-dock {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(10, 14, 34, 0.85);
+      border: 1px solid rgba(253, 224, 71, 0.45);
+    }
+
+    /* Cards with Space Lux Lume Frame & Crisp White Interior */
+    .win {
+      border-radius: 10px;
+      border: 2px solid transparent;
+      background-image: linear-gradient(#ffffff, #ffffff), var(--rainbow);
+      background-origin: border-box;
+      background-clip: padding-box, border-box;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .win.secret-locked { display: none; }
+    .win.secret-unlocked {
+      box-shadow: 0 0 0 2px var(--lume-violet), 0 0 24px rgba(192, 132, 252, 0.45);
+    }
+    .win-head {
+      background: linear-gradient(90deg, #070919, #181038);
+      color: #f8fafc;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .win-head.secret-head {
+      background: linear-gradient(90deg, #1b0b36, #4c1d95);
+      color: var(--lume-gold);
+    }
+    .win-body {
+      flex: 1;
+      min-height: 0;
+      padding: 7px;
+      background: #ffffff;
+      color: var(--ink);
+      overflow: auto;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lume-pill {
+      background: #f0f9ff;
+      border-left: 3px solid var(--lux-cyan);
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+    pre.mono {
+      margin: 0;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      white-space: pre-wrap;
+      flex: 1;
+      overflow: auto;
+    }
+
+    #statusbar {
+      padding: 4px 12px;
+      background: #04050e;
+      border-top: 1px solid rgba(253, 224, 71, 0.4);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Opening Splash Page with Loading Bar -->
+  <section id="splash-screen" aria-label="Space Lux Lume Splash Screen">
+    <div class="splash-title">SPACE LUX LUME OS</div>
+    <div class="splash-sub">
+      Calibrating cosmic lumen gradients, hip-hop click synthesis, 1,000 / 5,000 burst engines, and locked secret vaults.
+    </div>
+    <div class="loader-track">
+      <div id="loader-fill"></div>
+    </div>
+    <div id="loader-readout">INITIALIZING LUX &amp; LUME BUS... 0%</div>
+    <button id="enter-now-btn" class="burst">Enter Space Lux Lume Now</button>
+  </section>
+
+  <!-- Top Control Bar -->
+  <header id="topbar">
+    <div class="brand">SPACE LUX LUME // 1K &amp; 5K BURST + SECRET PANELS</div>
+    <div class="bar-group">
+      <button id="burst-1000" class="burst">+1,000 Clicks</button>
+      <button id="burst-5000" class="burst">+5,000 Clicks</button>
+      <button id="unlock-secrets-btn" class="secret-btn">Unlock Secret Panels</button>
+      <button id="reopen-splash-btn">Splash Bar</button>
+      <input id="secret-code-input" type="text" placeholder="Code: LUME5K or LUX1K" style="width:132px" />
+    </div>
+  </header>
+
+  <main id="workspace">
+    <section id="stage-grid">
+      <!-- Core Panel 1: Space Lux & Lume Meter -->
+      <article class="win" id="panel-lux">
+        <div class="win-head">
+          <span>PANEL 01 // SPACE LUX &amp; LUME FIELD</span>
+          <span>LIVE</span>
+        </div>
+        <div class="win-body">
+          <div class="lume-pill"><strong>Space Lux Lume:</strong> Tracks ambient cosmic lux (lx) and luminous flux (lm) driven by click energy.</div>
+          <pre class="mono" id="lux-readout">Calibrating...</pre>
+        </div>
+      </article>
+
+      <!-- Core Panel 2: 1,000 & 5,000 Click Telemetry -->
+      <article class="win" id="panel-clicks">
+        <div class="win-head">
+          <span>PANEL 02 // 1,000 &amp; 5,000 CLICK ENGINE</span>
+          <span id="click-counter-tag">0 CLICKS</span>
+        </div>
+        <div class="win-body">
+          <div class="lume-pill"><strong>Burst Engine:</strong> Fires +1,000 or +5,000 click impulses with synthesized hip-hop drum/808 hits and unlocks secret panels at 1,000+ clicks.</div>
+          <pre class="mono" id="click-log">Click +1,000 or +5,000 to generate burst telemetry.</pre>
+        </div>
+      </article>
+
+      <!-- Secret Panel 01 (Hidden until unlocked) -->
+      <article class="win secret-locked" id="secret-panel-1">
+        <div class="win-head secret-head">
+          <span>SECRET VAULT 01 // HYPER-LUME OVERDRIVE</span>
+          <span>UNLOCKED</span>
+        </div>
+        <div class="win-body">
+          <div class="lume-pill"><strong>Secret Panel Unlocked:</strong> High-lumen harmonic amplifier active—each 1,000/5,000 burst boosts virtual lumen output.</div>
+          <pre class="mono" id="secret-1-out">Hyper-Lume Overdrive standing by.</pre>
+        </div>
+      </article>
+
+      <!-- Secret Panel 02 (Hidden until unlocked) -->
+      <article class="win secret-locked" id="secret-panel-2">
+        <div class="win-head secret-head">
+          <span>SECRET VAULT 02 // QUANTUM CLICK FORGE</span>
+          <span>UNLOCKED</span>
+        </div>
+        <div class="win-body">
+          <div class="lume-pill"><strong>Secret Panel Unlocked:</strong> Direct +5,000 forge trigger and click-to-lume conversion ratio inspector.</div>
+          <button id="secret-forge-5k" class="burst">Forge +5,000 Lume Clicks</button>
+          <pre class="mono" id="secret-2-out">Quantum Click Forge ready.</pre>
+        </div>
+      </article>
+    </section>
+
+    <!-- Four Docked Windows on the Right -->
+    <aside id="right-dock" aria-label="Four Right Docked Windows">
+      <article class="win" id="rdock-1">
+        <div class="win-head"><span>DOCK 1 // CLICK TOTAL</span><span>1K/5K</span></div>
+        <div class="win-body">
+          <div id="rdock-1-val" style="font-weight:800;font-size:13px">0 Clicks</div>
+          <button id="rdock-1k-btn">+1,000</button>
+        </div>
+      </article>
+
+      <article class="win" id="rdock-2">
+        <div class="win-head"><span>DOCK 2 // SECRET STATUS</span><span>VAULT</span></div>
+        <div class="win-body">
+          <div id="rdock-2-val">Locked (Reach 1,000 clicks or unlock)</div>
+        </div>
+      </article>
+
+      <article class="win" id="rdock-3">
+        <div class="win-head"><span>DOCK 3 // LUX / LUME</span><span>OPTICS</span></div>
+        <div class="win-body">
+          <pre class="mono" id="rdock-3-val">Lux: 0 lx | Lume: 0 lm</pre>
+        </div>
+      </article>
+
+      <article class="win" id="rdock-4">
+        <div class="win-head"><span>DOCK 4 // 5K TURBO</span><span>BURST</span></div>
+        <div class="win-body">
+          <button id="rdock-5k-btn" class="burst">Fire +5,000</button>
+          <div id="rdock-4-val" style="font-size:10px">Hip-Hop 808 FX Armed</div>
+        </div>
+      </article>
+    </aside>
+  </main>
+
+  <footer id="statusbar">
+    <span id="status-clicks">Total Clicks: 0</span>
+    <span id="status-secrets">Secret Panels: LOCKED</span>
+  </footer>
+
+  <script>
+    const splashEl = document.getElementById("splash-screen");
+    const loaderFill = document.getElementById("loader-fill");
+    const loaderReadout = document.getElementById("loader-readout");
+
+    let totalClicks = 0;
+    let secretsUnlocked = false;
+    let audioCtx = null;
+
+    // Splash loading bar progression
+    let progress = 0;
+    const loaderTimer = setInterval(() => {
+      progress = Math.min(100, progress + 4);
+      loaderFill.style.width = `${progress}%`;
+      const luxEst = (progress * 14.5).toFixed(1);
+      loaderReadout.textContent = `CALIBRATING SPACE LUX (${luxEst} lx) & LUME BUS... ${progress}%`;
+      if (progress >= 100) {
+        clearInterval(loaderTimer);
+        setTimeout(() => splashEl.classList.add("hidden"), 220);
+      }
+    }, 55);
+
+    document.getElementById("enter-now-btn").onclick = () => {
+      clearInterval(loaderTimer);
+      loaderFill.style.width = "100%";
+      splashEl.classList.add("hidden");
+    };
+
+    document.getElementById("reopen-splash-btn").onclick = () => {
+      progress = 0;
+      loaderFill.style.width = "0%";
+      splashEl.classList.remove("hidden");
+      const reTimer = setInterval(() => {
+        progress = Math.min(100, progress + 6);
+        loaderFill.style.width = `${progress}%`;
+        loaderReadout.textContent = `RE-CALIBRATING SPACE LUX LUME... ${progress}%`;
+        if (progress >= 100) {
+          clearInterval(reTimer);
+          setTimeout(() => splashEl.classList.add("hidden"), 180);
+        }
+      }, 45);
+    };
+
+    function playHipHopBurstSound(bigBurst = false) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = bigBurst ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(bigBurst ? 140 : 280, t);
+        osc.frequency.exponentialRampToValueAtTime(bigBurst ? 38 : 95, t + (bigBurst ? 0.24 : 0.08));
+        gain.gain.setValueAtTime(bigBurst ? 0.22 : 0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + (bigBurst ? 0.26 : 0.09));
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + (bigBurst ? 0.27 : 0.1));
+      } catch (_) {}
+    }
+
+    function unlockSecretPanels(via = "manual") {
+      if (secretsUnlocked) return;
+      secretsUnlocked = true;
+      document.querySelectorAll(".win.secret-locked").forEach((el) => {
+        el.classList.remove("secret-locked");
+        el.classList.add("secret-unlocked");
+      });
+      document.getElementById("rdock-2-val").textContent = `UNLOCKED (${via})`;
+      document.getElementById("status-secrets").textContent = "Secret Panels: UNLOCKED";
+      appendClickLog(`Secret Vault Panels 01 & 02 unlocked via [${via}]!`);
+    }
+
+    function appendClickLog(line) {
+      const box = document.getElementById("click-log");
+      const lines = box.textContent.split("\n");
+      lines.unshift(`[${new Date().toLocaleTimeString()}] ${line}`);
+      box.textContent = lines.slice(0, 25).join("\n");
+    }
+
+    function applyClickBurst(amount, label) {
+      totalClicks += amount;
+      playHipHopBurstSound(amount >= 5000);
+      document.getElementById("click-counter-tag").textContent = `${totalClicks.toLocaleString()} CLICKS`;
+      document.getElementById("rdock-1-val").textContent = `${totalClicks.toLocaleString()} Clicks`;
+      document.getElementById("status-clicks").textContent = `Total Clicks: ${totalClicks.toLocaleString()}`;
+      appendClickLog(`${label}: +${amount.toLocaleString()} -> Total ${totalClicks.toLocaleString()}`);
+
+      if (totalClicks >= 1000 && !secretsUnlocked) {
+        unlockSecretPanels("1,000+ click milestone");
+      }
+    }
+
+    document.getElementById("burst-1000").onclick = () => applyClickBurst(1000, "BURST_1K");
+    document.getElementById("burst-5000").onclick = () => applyClickBurst(5000, "BURST_5K");
+    document.getElementById("rdock-1k-btn").onclick = () => applyClickBurst(1000, "DOCK_1K");
+    document.getElementById("rdock-5k-btn").onclick = () => applyClickBurst(5000, "DOCK_5K");
+    document.getElementById("secret-forge-5k").onclick = () => applyClickBurst(5000, "SECRET_FORGE_5K");
+
+    document.getElementById("unlock-secrets-btn").onclick = () => {
+      const code = document.getElementById("secret-code-input").value.trim().toUpperCase();
+      unlockSecretPanels(code ? `code:${code}` : "button");
+    };
+    document.getElementById("secret-code-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const code = e.target.value.trim().toUpperCase();
+        unlockSecretPanels(code ? `code:${code}` : "enter");
+      }
+    });
+
+    function loop(ms) {
+      const t = ms / 1000;
+      const spaceLux = Number((420 + 280 * Math.sin(t * 0.5) + (totalClicks % 900) * 0.25).toFixed(1));
+      const luminousFluxLm = Number((spaceLux * 1.65 + totalClicks * 0.12).toFixed(1));
+
+      document.getElementById("lux-readout").textContent = JSON.stringify({
+        theme: "space_lux_lume",
+        spaceLux_lx: spaceLux,
+        luminousFlux_lm: luminousFluxLm,
+        totalClicks,
+        secretsUnlocked,
+      }, null, 2);
+
+      document.getElementById("rdock-3-val").textContent =
+        `Lux:  ${spaceLux} lx\nLume: ${luminousFluxLm} lm`;
+
+      if (secretsUnlocked) {
+        document.getElementById("secret-1-out").textContent =
+          `Hyper-Lume Gain: ${(luminousFluxLm * 2.4).toFixed(1)} lm_eff\nHarmonic Phase: ${((t * 45) % 360).toFixed(0)} deg`;
+        document.getElementById("secret-2-out").textContent =
+          `Forged Clicks: ${totalClicks.toLocaleString()}\nLume/Click Ratio: ${(luminousFluxLm / Math.max(1, totalClicks)).toFixed(3)}`;
+      }
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

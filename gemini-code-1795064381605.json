@@ -1,0 +1,24 @@
+{
+  "format": "wkr-ast-v1",
+  "preset_id": "WHACKER_NORM_32B_CMG",
+  "system": "kenjoe_os",
+  "designator": "BY:JOE SOLARESCASTANEDAJR",
+  "normalization": {
+    "target_fps": 60,
+    "ndc_range": [-1.0, 1.0],
+    "band_count": 32,
+    "band_range": [0.0, 1.0],
+    "max_roll_deg": 18.0
+  },
+  "palette_tokens": {
+    "backdrop": "#05070B",
+    "cyan": "#00E5FF",
+    "magenta": "#FF1493",
+    "gold": "#FFD700"
+  },
+  "band_routing": {
+    "sub_bass_0_7": "wave_warp_and_roll",
+    "mids_8_21": "harmonic_lattice_pulse",
+    "highs_22_31": "crystalline_spark_and_rim"
+  }
+}

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whacker 0.1 — WebGL Viewport</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05060a;
+      color: #d8e1f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      padding: 10px 14px;
+      background: rgba(8, 10, 18, 0.72);
+      border: 1px solid rgba(120, 160, 255, 0.25);
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+    .ok { color: #5ef2a0; }
+    .warn { color: #ffbe55; }
+    .err { color: #ff6b7a; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div><strong>WHACKER 0.1</strong> // <span id="ws-status" class="warn">CONNECTING...</span></div>
+    <div id="telemetry">BPM: -- | BASS: 0.00 | IMPULSE: 0.00</div>
+    <div id="wkr-status">WKR: waiting for initial payload...</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    // -------------------------------------------------------------------------
+    // 1. Default Shaders (overridable via .wkr hot-reload)
+    // -------------------------------------------------------------------------
+    const DEFAULT_VERTEX_SHADER = /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `;
+
+    const DEFAULT_FRAGMENT_SHADER = /* glsl */ `
+      precision highp float;
+
+      varying vec2 vUv;
+
+      uniform float uTime;
+      uniform vec2  uResolution;
+      uniform float uBands[32];
+      uniform float uBass;
+      uniform float uMid;
+      uniform float uTreble;
+      uniform float uRms;
+      uniform float uSpectralFlux;
+      uniform float uBeatImpulse;
+      uniform float uBeatFlash;
+
+      // Custom hot-reloadable .wkr parameters
+      uniform float uGain;
+      uniform float uWarp;
+      uniform vec3  uPrimaryColor;
+      uniform vec3  uAccentColor;
+
+      float sampleBandSmooth(float t) {
+        float idx = clamp(t * 31.0, 0.0, 31.0);
+        int i0 = int(floor(idx));
+        int i1 = min(i0 + 1, 31);
+        float f = fract(idx);
+        return mix(uBands[i0], uBands[i1], f);
+      }
+
+      void main() {
+        vec2 uv = (vUv - 0.5) * 2.0;
+        uv.x *= uResolution.x / max(uResolution.y, 1.0);
+
+        float r = length(uv);
+        float angle = atan(uv.y, uv.x);
+        float normAngle = (angle + 3.14159265) / 6.2831853;
+
+        // Mirror spectrum around the circle (0 -> 1 -> 0)
+        float symAngle = 1.0 - abs(normAngle * 2.0 - 1.0);
+        float bandVal = sampleBandSmooth(symAngle) * uGain;
+
+        // Beat-reactive radial pulse + warp
+        float pulseRadius = 0.28 + uBass * 0.22 + uBeatImpulse * 0.14;
+        float wave = sin(angle * 8.0 + uTime * 2.5) * 0.03 * uWarp * (0.3 + uMid);
+        float ringDist = abs(r - (pulseRadius + bandVal * 0.35 + wave));
+
+        float ringGlow = exp(-ringDist * (14.0 - uBeatImpulse * 5.0));
+        float coreGlow = smoothstep(pulseRadius + 0.05, 0.0, r) * (0.25 + uRms * 0.9);
+
+        // Background concentric flux ripples
+        float ripple = sin(r * 26.0 - uTime * 6.0 - uSpectralFlux * 8.0) * 0.5 + 0.5;
+        float bg = ripple * uTreble * 0.14 * exp(-r * 1.4);
+
+        vec3 col = vec3(0.02, 0.025, 0.045);
+        col += uPrimaryColor * (ringGlow * (0.85 + bandVal) + coreGlow);
+        col += uAccentColor * (bg + uBeatFlash * 0.35 * exp(-r * 1.8));
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    // -------------------------------------------------------------------------
+    // 2. Shared Uniforms Store (mutated in-place at 60 FPS)
+    // -------------------------------------------------------------------------
+    const bandsArray = new Float32Array(32);
+
+    const uniforms = {
+      uTime:         { value: 0.0 },
+      uResolution:   { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      uBands:        { value: bandsArray },
+      uBass:         { value: 0.0 },
+      uMid:          { value: 0.0 },
+      uTreble:       { value: 0.0 },
+      uRms:          { value: 0.0 },
+      uSpectralFlux: { value: 0.0 },
+      uBeatImpulse:  { value: 0.0 },
+      uBeatFlash:    { value: 0.0 },
+
+      // Hot-reloadable .wkr uniform defaults
+      uGain:         { value: 1.0 },
+      uWarp:         { value: 1.0 },
+      uPrimaryColor: { value: new THREE.Color("#22d3ee") },
+      uAccentColor:  { value: new THREE.Color("#f43f5e") },
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. Three.js Full-Screen Quad Setup
+    // -------------------------------------------------------------------------
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const geometry = new THREE.PlaneGeometry(2, 2);
+
+    let material = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: DEFAULT_VERTEX_SHADER,
+      fragmentShader: DEFAULT_FRAGMENT_SHADER,
+      depthWrite: false,
+      depthTest: false,
+    });
+
+    const quad = new THREE.Mesh(geometry, material);
+    scene.add(quad);
+
+    window.addEventListener("resize", () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------------------------------------------------------------
+    // 4. .wkr Hot-Reload Handler
+    // -------------------------------------------------------------------------
+    const wkrStatusEl = document.getElementById("wkr-status");
+
+    function applyWkrReload(msg) {
+      const wkr = msg.wkr || {};
+      const shaderCfg = wkr.shader || {};
+      const customUniforms = wkr.uniforms || {};
+
+      // Apply scalar / vec3 uniform overrides from .wkr
+      if (typeof customUniforms.uGain === "number") uniforms.uGain.value = customUniforms.uGain;
+      if (typeof customUniforms.uWarp === "number") uniforms.uWarp.value = customUniforms.uWarp;
+      if (typeof customUniforms.uPrimaryColor === "string") {
+        uniforms.uPrimaryColor.value.set(customUniforms.uPrimaryColor);
+      }
+      if (typeof customUniforms.uAccentColor === "string") {
+        uniforms.uAccentColor.value.set(customUniforms.uAccentColor);
+      }
+
+      // Hot-swap GLSL source if provided in .wkr
+      const nextVert = shaderCfg.vertex || DEFAULT_VERTEX_SHADER;
+      const nextFrag = shaderCfg.fragment || DEFAULT_FRAGMENT_SHADER;
+
+      if (nextVert !== material.vertexShader || nextFrag !== material.fragmentShader) {
+        const nextMaterial = new THREE.ShaderMaterial({
+          uniforms,
+          vertexShader: nextVert,
+          fragmentShader: nextFrag,
+          depthWrite: false,
+          depthTest: false,
+        });
+
+        // Force compile check before disposing old material
+        renderer.compile(scene, camera);
+        material.dispose();
+        material = nextMaterial;
+        quad.material = material;
+      }
+
+      wkrStatusEl.className = "ok";
+      wkrStatusEl.textContent = `WKR: reloaded ${msg.file || "scene"} @ ${new Date().toLocaleTimeString()}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. WebSocket Client with Auto-Reconnect
+    // -------------------------------------------------------------------------
+    const wsStatusEl = document.getElementById("ws-status");
+    const telemetryEl = document.getElementById("telemetry");
+    let latestBpm = null;
+
+    function connectWebSocket() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const host = location.host || "localhost:8000";
+      const wsUrl = `${proto}//${host}/ws`;
+
+      const ws = new WebSocket(wsUrl);
+
+      ws.addEventListener("open", () => {
+        wsStatusEl.className = "ok";
+        wsStatusEl.textContent = "CONNECTED";
+      });
+
+      ws.addEventListener("message", (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === "audio_32" && msg.data) {
+          const d = msg.data;
+          if (Array.isArray(d.bands)) {
+            const count = Math.min(32, d.bands.length);
+            for (let i = 0; i < count; i++) {
+              bandsArray[i] = d.bands[i];
+            }
+          }
+          uniforms.uBass.value = d.bass ?? 0.0;
+          uniforms.uMid.value = d.mid ?? 0.0;
+          uniforms.uTreble.value = d.treble ?? 0.0;
+          uniforms.uRms.value = d.rms ?? 0.0;
+          uniforms.uSpectralFlux.value = d.spectral_flux ?? 0.0;
+          uniforms.uBeatImpulse.value = d.beat_impulse ?? 0.0;
+          latestBpm = d.bpm ?? latestBpm;
+        } else if (msg.type === "beat_event") {
+          // Trigger discrete flash envelope on every detected beat onset
+          uniforms.uBeatFlash.value = 1.0;
+          if (msg.bpm != null) latestBpm = msg.bpm;
+        } else if (msg.type === "wkr_reload") {
+          applyWkrReload(msg);
+        } else if (msg.type === "wkr_error") {
+          wkrStatusEl.className = "err";
+          wkrStatusEl.textContent = `WKR ERROR: ${msg.error}`;
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        wsStatusEl.className = "warn";
+        wsStatusEl.textContent = "RECONNECTING...";
+        setTimeout(connectWebSocket, 1000);
+      });
+
+      ws.addEventListener("error", () => {
+        ws.close();
+      });
+    }
+
+    connectWebSocket();
+
+    // -------------------------------------------------------------------------
+    // 6. Render Loop
+    // -------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      uniforms.uTime.value += dt;
+
+      // Smooth frame-rate-independent decay for discrete beat flash
+      uniforms.uBeatFlash.value *= Math.pow(0.04, dt);
+
+      telemetryEl.textContent =
+        `BPM: ${latestBpm ?? "--"} | BASS: ${uniforms.uBass.value.toFixed(2)} | IMPULSE: ${uniforms.uBeatImpulse.value.toFixed(2)}`;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+whacker/
+├── server.py           # FastAPI app, WebSocket hub, .wkr watcher, static mount
+├── audio_analyzer.py   # ReactiveFFT32Analyzer + WhackerAudioEngine
+├── synth_feeder.py     # Synthetic kick/snare/hi-hat + sweep PCM generator
+├── scenes/
+│   └── default.wkr     # Hot-reloadable scene & audio parameters
+└── static/
+    └── index.html      # Your standalone Three.js WebGL viewport

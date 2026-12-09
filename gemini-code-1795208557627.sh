@@ -1,0 +1,1 @@
+WHACKER_AUDIO_MODE=file WHACKER_AUDIO_FILE=./tracks/test_beat.wav uvicorn server:app --reload --port 8000

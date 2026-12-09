@@ -1,0 +1,30 @@
+precision highp float;
+
+varying vec2 vUv;
+uniform sampler2D uSourceTex;
+uniform vec2 uTexelSize;   // vec2(1.0 / width, 1.0 / height)
+uniform vec2 uDirection;   // (1.0, 0.0) horizontal, (0.0, 1.0) vertical
+uniform float uBlurScale;
+
+void main() {
+  vec2 stepUv = uTexelSize * uDirection * uBlurScale;
+
+  // 9-tap symmetric Gaussian weights
+  float w0 = 0.2270270270;
+  float w1 = 0.1945945946;
+  float w2 = 0.1216216216;
+  float w3 = 0.0540540541;
+  float w4 = 0.0162162162;
+
+  vec3 sum = texture2D(uSourceTex, vUv).rgb * w0;
+  sum += texture2D(uSourceTex, vUv + stepUv * 1.0).rgb * w1;
+  sum += texture2D(uSourceTex, vUv - stepUv * 1.0).rgb * w1;
+  sum += texture2D(uSourceTex, vUv + stepUv * 2.0).rgb * w2;
+  sum += texture2D(uSourceTex, vUv - stepUv * 2.0).rgb * w2;
+  sum += texture2D(uSourceTex, vUv + stepUv * 3.0).rgb * w3;
+  sum += texture2D(uSourceTex, vUv - stepUv * 3.0).rgb * w3;
+  sum += texture2D(uSourceTex, vUv + stepUv * 4.0).rgb * w4;
+  sum += texture2D(uSourceTex, vUv - stepUv * 4.0).rgb * w4;
+
+  gl_FragColor = vec4(sum, 1.0);
+}

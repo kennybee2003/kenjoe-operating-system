@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sense-OS // Multi-Viewport, Drift/Sleep, Search &amp; Cinematic Router</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-grid: rgba(56, 189, 248, 0.06);
+      --panel: rgba(16, 23, 36, 0.92);
+      --panel-2: #1c273b;
+      --accent: #38bdf8;
+      --ai: #a855f7;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+      --text: #e6edf3;
+      --muted: #94a3b8;
+      --border: #2a3952;
+      --fx-vignette: rgba(56, 189, 248, 0);
+    }
+    body.low-light-night {
+      --bg: #040609;
+      --panel: rgba(11, 15, 23, 0.94);
+      --accent: #f59e0b;
+    }
+    body.high-contrast-gradient {
+      --bg: #11071a;
+      --panel: rgba(25, 12, 38, 0.93);
+      --accent: #ec4899;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.08), transparent 40%),
+        radial-gradient(circle at 80% 75%, rgba(168, 85, 247, 0.08), transparent 45%),
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Cinematic transition & side-effect overlays */
+    #cinematic-fx {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      opacity: 0;
+      box-shadow: inset 0 0 110px var(--accent);
+      background: radial-gradient(circle at center, transparent 45%, rgba(56, 189, 248, 0.14) 100%);
+    }
+    body.fx-warp #cinematic-fx {
+      animation: fxWarp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    body.fx-shake #desktop-wrap {
+      animation: fxShake 0.32s ease-out;
+    }
+    @keyframes fxWarp {
+      0% { opacity: 0.9; transform: scale(1.04); filter: hue-rotate(0deg); }
+      50% { opacity: 0.65; transform: scale(1.01); filter: hue-rotate(35deg); }
+      100% { opacity: 0; transform: scale(1); filter: hue-rotate(0deg); }
+    }
+    @keyframes fxShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -3px); }
+      75% { transform: translate(-2px, -2px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    /* Top Bar */
+    #topbar {
+      min-height: 46px;
+      padding: 6px 12px;
+      background: rgba(7, 11, 18, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      z-index: 50;
+    }
+    .brand { font-weight: 700; letter-spacing: 0.05em; color: var(--accent); }
+    .bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    button, select, input[type="text"], input[type="range"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    button { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #050b12; font-weight: 700; border-color: var(--accent); }
+    button.ai-btn.active { background: var(--ai); color: #fff; border-color: var(--ai); }
+
+    /* Search & Source Bar */
+    #searchbar {
+      padding: 6px 12px;
+      background: rgba(11, 17, 28, 0.88);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      z-index: 45;
+    }
+    #search-query { flex: 1; min-width: 180px; }
+
+    /* Desktop Field */
+    #desktop-wrap {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* Corner Sleep Sanctuary Indicator */
+    #sleep-corner {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 150px;
+      height: 82px;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: var(--muted);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Facet / Mode Group Banners */
+    .group-header {
+      position: absolute;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Viewport Windows */
+    .vp-win {
+      position: absolute;
+      width: 390px;
+      height: 265px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+      transition: opacity 0.35s ease, filter 0.35s ease, border-color 0.2s ease, transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+      z-index: 10;
+    }
+    .vp-win.focused {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 14px 36px rgba(56, 189, 248, 0.2);
+      transform: scale(1.015);
+    }
+    .vp-win.ai-proposed {
+      border-style: dashed;
+      border-color: var(--ai);
+    }
+    .vp-win.dormant {
+      opacity: 0.34;
+      filter: grayscale(0.75) brightness(0.72);
+      border-style: dotted;
+    }
+    .vp-win.anim-enter {
+      animation: winArrive 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes winArrive {
+      0% { transform: scale(0.94) translateY(8px); filter: brightness(1.45); }
+      100% { transform: scale(1.015) translateY(0); filter: brightness(1); }
+    }
+
+    .vp-head {
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: grab;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .vp-head:active { cursor: grabbing; }
+    .vp-meta { display: flex; align-items: center; gap: 4px; overflow: hidden; }
+    .vp-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 155px; }
+    .tag {
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .tag.sleep { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
+    .tag.ai { color: #e9d5ff; border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.16); }
+
+    .vp-controls { display: flex; align-items: center; gap: 3px; }
+    .vp-controls button, .vp-controls select { padding: 1px 5px; font-size: 10px; }
+
+    .vp-body {
+      position: relative;
+      flex: 1;
+      padding: 8px;
+      overflow: auto;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 120px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #05080f;
+    }
+    canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+    canvas.overlay { cursor: crosshair; }
+
+    pre.mono {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      flex: 1;
+      overflow: auto;
+    }
+    .result-item {
+      padding: 5px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .result-item button { padding: 2px 6px; font-size: 10px; }
+
+    /* Resize handle */
+    .resizer {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 13px;
+      height: 13px;
+      cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+      opacity: 0.65;
+    }
+
+    /* Footer */
+    #statusbar {
+      height: 28px;
+      padding: 0 12px;
+      background: rgba(7, 11, 18, 0.94);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="daylight-balanced">
+  <div id="cinematic-fx"></div>
+
+  <header id="topbar">
+    <div class="brand">SENSE-OS // VIEWPORT ROUTER</div>
+
+    <div class="bar-group">
+      <button id="tool-wand" class="active">Magic Wand</button>
+      <button id="tool-lasso">Lasso</button>
+      <button id="tool-clear">Clear Mask</button>
+      <span style="color:var(--muted)">Tol</span>
+      <input id="tol-slider" type="range" min="5" max="120" value="34" style="width:68px" />
+      <span id="tol-val">34</span>
+    </div>
+
+    <div class="bar-group">
+      <button id="drift-toggle" class="active" title="Toggle right-up drift -> elliptical return -> corner sleep">Drift/Sleep: ON</button>
+      <button id="wake-all" title="Wake all dormant windows and reset drift">Wake All</button>
+      <select id="group-by" title="Group windows by facet or mode">
+        <option value="none">Group: Free / Grid</option>
+        <option value="facet">Group By: Facet</option>
+        <option value="mode">Group By: Mode</option>
+      </select>
+      <button id="fx-sound-btn" class="active" title="Toggle synthesized side-effect audio on window switch">FX Audio: ON</button>
+    </div>
+
+    <div class="bar-group">
+      <button id="ai-mode-btn" class="ai-btn active">AI: PARALLEL</button>
+      <button id="ai-activate-btn" class="ai-btn active">AI ON</button>
+    </div>
+  </header>
+
+  <section id="searchbar">
+    <strong>VIEWPORT SEARCH:</strong>
+    <select id="search-scope">
+      <option value="internet">Internet (Web / Feeds)</option>
+      <option value="network">Network (LAN / HTTP / WS / RTSP)</option>
+      <option value="pc">Local PC (Files / Camera / Localhost)</option>
+    </select>
+    <input id="search-query" type="text" placeholder="Search internet topics, LAN endpoints (192.168.1.x:8080/stream), or local PC paths/cameras..." />
+    <select id="search-target">
+      <option value="vp-search">Into: Search Viewport</option>
+      <option value="vp-optics">Into: Optics &amp; Gradient</option>
+      <option value="vp-telemetry">Into: Telemetry Stream</option>
+      <option value="vp-survey">Into: Survey &amp; FX Log</option>
+    </select>
+    <button id="search-run-btn" class="active">Search &amp; Route</button>
+    <input id="pc-file-input" type="file" multiple style="display:none" />
+    <button id="pc-pick-btn">Pick PC File</button>
+  </section>
+
+  <main id="desktop-wrap">
+    <div id="sleep-corner">
+      <span>DORMANT SLEEP ZONE</span>
+      <span>Elliptical Return Anchor</span>
+    </div>
+  </main>
+
+  <footer id="statusbar">
+    <span id="status-left">Viewports: 4 | Drift/Sleep: ACTIVE | WS: fallback sim</span>
+    <span id="status-right">Active Focus: none | Mask: none</span>
+  </footer>
+
+  <script>
+    const desktop = document.getElementById("desktop-wrap");
+    const tolSlider = document.getElementById("tol-slider");
+    const tolVal = document.getElementById("tol-val");
+    const driftToggleBtn = document.getElementById("drift-toggle");
+    const wakeAllBtn = document.getElementById("wake-all");
+    const groupBySelect = document.getElementById("group-by");
+    const fxSoundBtn = document.getElementById("fx-sound-btn");
+    const aiModeBtn = document.getElementById("ai-mode-btn");
+    const aiActivateBtn = document.getElementById("ai-activate-btn");
+    const searchScopeEl = document.getElementById("search-scope");
+    const searchQueryEl = document.getElementById("search-query");
+    const searchTargetEl = document.getElementById("search-target");
+    const pcFileInput = document.getElementById("pc-file-input");
+    const statusLeft = document.getElementById("status-left");
+    const statusRight = document.getElementById("status-right");
+
+    const AI_MODES = ["MANUAL", "PARALLEL", "AUTONOMOUS"];
+    let aiModeIdx = 1;
+    let aiEnabled = true;
+    let driftEnabled = true;
+    let fxAudioEnabled = true;
+    let activeTool = "wand";
+    let focusedId = "vp-optics";
+    let activeMask = null;
+    let maskDims = { w: 0, h: 0 };
+    let sceneCanvasRef = null;
+    let sceneCtxRef = null;
+
+    let telemetry = {
+      sensors: { zone_left: 450, zone_right: 210 },
+      metrics: { avg_lux: 330, spatial_gradient: 240, temporal_gradient_per_sec: 12 },
+      route: { theme: "daylight-balanced", alert_spike: false },
+    };
+
+    const viewports = [
+      {
+        id: "vp-optics",
+        title: "Optics & Light Gradient",
+        facet: "optics",
+        mode: "PARALLEL",
+        sleepState: "AWAKE",
+        x: 18, y: 18, w: 430, h: 280,
+        vx: 0.14, vy: -0.09,
+        ellipsePhase: 0,
+        routedSource: "light_gradient_field",
+        logLines: [],
+      },
+      {
+        id: "vp-telemetry",
+        title: "Telemetry & Bound Stream",
+        facet: "telemetry",
+        mode: "AUTONOMOUS",
+        sleepState: "AWAKE",
+        x: 470, y: 18, w: 380, h: 255,
+        vx: 0.12, vy: -0.08,
+        ellipsePhase: 1.4,
+        routedSource: "lux_spatial_gradient",
+        logLines: [],
+      },
+      {
+        id: "vp-survey",
+        title: "Survey & Transition FX Log",
+        facet: "survey",
+        mode: "PARALLEL",
+        sleepState: "AWAKE",
+        x: 470, y: 295, w: 380, h: 255,
+        vx: 0.11, vy: -0.07,
+        ellipsePhase: 2.8,
+        routedSource: "survey_events",
+        logLines: ["System initialized. Drift/sleep loop armed."],
+      },
+      {
+        id: "vp-search",
+        title: "Internet / LAN / PC Search",
+        facet: "search",
+        mode: "MANUAL",
+        sleepState: "AWAKE",
+        x: 18, y: 320, w: 430, h: 240,
+        vx: 0.13, vy: -0.08,
+        ellipsePhase: 4.1,
+        routedSource: "multi_source_search",
+        searchResults: [],
+      },
+    ];
+
+    // Subtle Web Audio side-effect synthesizer on window focus switch
+    let audioCtx = null;
+    function playSwitchSideEffect(vp) {
+      if (!fxAudioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const baseFreq = vp.facet === "optics" ? 320 : vp.facet === "telemetry" ? 440 : vp.facet === "survey" ? 520 : 280;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(baseFreq * 0.75, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.14);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      } catch (_) {}
+    }
+
+    function triggerCinematicTransition(vp, reason = "focus") {
+      focusedId = vp.id;
+      if (vp.sleepState === "DORMANT") {
+        vp.sleepState = "AWAKE";
+        vp.ellipsePhase = 0;
+        vp.vx = 0.14;
+        vp.vy = -0.09;
+      }
+
+      document.body.classList.remove("fx-warp", "fx-shake");
+      void document.body.offsetWidth;
+      document.body.classList.add("fx-warp");
+      if (reason === "ai_spike" || telemetry.route.alert_spike) {
+        document.body.classList.add("fx-shake");
+      }
+
+      playSwitchSideEffect(vp);
+      pushSurveyLog(`CINEMATIC SWITCH -> [${vp.id}] (${vp.facet} / ${vp.mode}) via ${reason}`);
+      syncFocusClasses(true);
+    }
+
+    function pushSurveyLog(msg) {
+      const surveyVp = viewports.find((v) => v.id === "vp-survey");
+      if (!surveyVp) return;
+      surveyVp.logLines.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      surveyVp.logLines.splice(35);
+      const el = document.getElementById("survey-pre");
+      if (el) el.textContent = surveyVp.logLines.join("\n");
+    }
+
+    // Build DOM for each viewport
+    function renderViewportCards() {
+      desktop.querySelectorAll(".vp-win").forEach((n) => n.remove());
+      for (const vp of viewports) {
+        const card = document.createElement("section");
+        card.className = "vp-win";
+        card.id = vp.id;
+        card.dataset.facet = vp.facet;
+        card.dataset.mode = vp.mode;
+        card.style.left = `${vp.x}px`;
+        card.style.top = `${vp.y}px`;
+        card.style.width = `${vp.w}px`;
+        card.style.height = `${vp.h}px`;
+
+        card.innerHTML = `
+          <div class="vp-head">
+            <div class="vp-meta">
+              <span class="vp-title">${vp.title}</span>
+              <span class="tag">${vp.facet}</span>
+              <span class="tag ai">${vp.mode}</span>
+              <span class="tag sleep" data-sleep-tag>${vp.sleepState}</span>
+            </div>
+            <div class="vp-controls">
+              <select data-mode-sel title="Viewport AI/Routing Mode">
+                <option value="MANUAL" ${vp.mode === "MANUAL" ? "selected" : ""}>MANUAL</option>
+                <option value="PARALLEL" ${vp.mode === "PARALLEL" ? "selected" : ""}>PARALLEL</option>
+                <option value="AUTONOMOUS" ${vp.mode === "AUTONOMOUS" ? "selected" : ""}>AUTONOMOUS</option>
+              </select>
+              <button data-sleep-btn title="Toggle Dormant/Sleep">${vp.sleepState === "DORMANT" ? "Wake" : "Sleep"}</button>
+            </div>
+          </div>
+          <div class="vp-body" id="body-${vp.id}"></div>
+          <div class="resizer"></div>
+        `;
+
+        const body = card.querySelector(".vp-body");
+        if (vp.id === "vp-optics") {
+          body.innerHTML = `
+            <div class="stage-wrap">
+              <canvas id="scene-canvas" class="layer"></canvas>
+              <canvas id="mask-canvas" class="layer overlay"></canvas>
+            </div>
+          `;
+          setupOpticsCanvases(body);
+        } else if (vp.id === "vp-telemetry") {
+          body.innerHTML = `<pre class="mono" id="telem-pre">Waiting for stream...</pre>`;
+        } else if (vp.id === "vp-survey") {
+          body.innerHTML = `<pre class="mono" id="survey-pre">${vp.logLines.join("\n")}</pre>`;
+        } else if (vp.id === "vp-search") {
+          body.innerHTML = `<div id="search-results-list" style="display:flex;flex-direction:column;gap:5px">Run a search across Internet, Network, or PC above to route streams into viewports.</div>`;
+        }
+
+        // Focus on click
+        card.addEventListener("mousedown", () => {
+          if (focusedId !== vp.id || vp.sleepState === "DORMANT") {
+            triggerCinematicTransition(vp, "click");
+          }
+        });
+
+        // Per-viewport mode change
+        card.querySelector("[data-mode-sel]").addEventListener("change", (e) => {
+          vp.mode = e.target.value;
+          card.dataset.mode = vp.mode;
+          applyGrouping();
+          pushSurveyLog(`Viewport [${vp.id}] mode set to ${vp.mode}`);
+        });
+
+        // Per-viewport sleep/wake toggle
+        card.querySelector("[data-sleep-btn]").addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (vp.sleepState === "DORMANT") {
+            vp.sleepState = "AWAKE";
+            vp.x = Math.max(20, Math.min(window.innerWidth - vp.w - 180, vp.x));
+            vp.y = Math.max(20, Math.min(window.innerHeight - vp.h - 110, vp.y));
+            pushSurveyLog(`Viewport [${vp.id}] woke from sleep mode.`);
+          } else {
+            vp.sleepState = "DORMANT";
+            pushSurveyLog(`Viewport [${vp.id}] placed into DORMANT sleep mode.`);
+          }
+          syncFocusClasses();
+        });
+
+        enableDragAndResize(card, vp);
+        desktop.appendChild(card);
+      }
+      syncFocusClasses();
+      applyGrouping();
+    }
+
+    function syncFocusClasses(animateEnter = false) {
+      for (const vp of viewports) {
+        const el = document.getElementById(vp.id);
+        if (!el) continue;
+        el.classList.toggle("focused", vp.id === focusedId);
+        el.classList.toggle("dormant", vp.sleepState === "DORMANT");
+        if (animateEnter && vp.id === focusedId) {
+          el.classList.remove("anim-enter");
+          void el.offsetWidth;
+          el.classList.add("anim-enter");
+        }
+        const tag = el.querySelector("[data-sleep-tag]");
+        const btn = el.querySelector("[data-sleep-btn]");
+        if (tag) tag.textContent = vp.sleepState;
+        if (btn) btn.textContent = vp.sleepState === "DORMANT" ? "Wake" : "Sleep";
+      }
+      statusLeft.textContent = `Viewports: ${viewports.length} | Drift/Sleep: ${driftEnabled ? "ACTIVE" : "PAUSED"}`;
+      statusRight.textContent = `Active Focus: ${focusedId} | Mask: ${activeMask ? "ACTIVE" : "NONE"}`;
+    }
+
+    // Grouping by Facet or Mode
+    function applyGrouping() {
+      desktop.querySelectorAll(".group-header").forEach((h) => h.remove());
+      const mode = groupBySelect.value;
+      if (mode === "none") return;
+
+      const buckets = new Map();
+      for (const vp of viewports) {
+        const key = mode === "facet" ? vp.facet : vp.mode;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(vp);
+      }
+
+      let clusterIdx = 0;
+      for (const [label, groupVps] of buckets.entries()) {
+        const baseX = 20 + (clusterIdx % 2) * 440;
+        const baseY = 24 + Math.floor(clusterIdx / 2) * 290;
+
+        const badge = document.createElement("div");
+        badge.className = "group-header";
+        badge.style.left = `${baseX}px`;
+        badge.style.top = `${Math.max(4, baseY - 20)}px`;
+        badge.textContent = `GROUP [${mode.toUpperCase()}]: ${label.toUpperCase()} (${groupVps.length})`;
+        desktop.appendChild(badge);
+
+        groupVps.forEach((vp, idx) => {
+          vp.sleepState = "AWAKE";
+          vp.x = baseX + idx * 24;
+          vp.y = baseY + idx * 22;
+          const el = document.getElementById(vp.id);
+          if (el) {
+            el.style.left = `${vp.x}px`;
+            el.style.top = `${vp.y}px`;
+          }
+        });
+        clusterIdx++;
+      }
+      pushSurveyLog(`Grouped ${viewports.length} viewports by ${mode.toUpperCase()}.`);
+    }
+
+    // Drift slowly right & up -> elliptical turn down & left -> sleep at corner anchor
+    function stepDriftAndSleep() {
+      if (!driftEnabled || groupBySelect.value !== "none") return;
+      const boundsW = Math.max(400, desktop.clientWidth);
+      const boundsH = Math.max(300, desktop.clientHeight);
+      const sleepX = Math.max(20, boundsW - 190);
+      const sleepY = 14;
+
+      for (const vp of viewports) {
+        if (vp.id === focusedId) continue;
+        const el = document.getElementById(vp.id);
+        if (!el) continue;
+
+        const nearRightTop = vp.x + vp.w > boundsW - 60 || vp.y < 36;
+
+        if (vp.sleepState === "AWAKE") {
+          vp.x += vp.vx;
+          vp.y += vp.vy;
+          if (nearRightTop) {
+            vp.sleepState = "ELLIPTICAL_RETURN";
+            vp.ellipsePhase = 0;
+          }
+        } else if (vp.sleepState === "ELLIPTICAL_RETURN") {
+          vp.ellipsePhase += 0.018;
+          // Elliptical arc sweeping left and down toward corner sleep anchor
+          const a = 150;
+          const b = 95;
+          const targetX = sleepX - a * (1 - Math.cos(vp.ellipsePhase));
+          const targetY = sleepY + b * Math.sin(vp.ellipsePhase);
+          vp.x += (targetX - vp.x) * 0.08;
+          vp.y += (targetY - vp.y) * 0.08;
+
+          if (vp.ellipsePhase >= Math.PI) {
+            vp.sleepState = "DORMANT";
+            vp.x = sleepX;
+            vp.y = sleepY;
+            pushSurveyLog(`Viewport [${vp.id}] reached corner anchor -> DORMANT sleep.`);
+            syncFocusClasses();
+          }
+        } else if (vp.sleepState === "DORMANT") {
+          vp.x += (sleepX - vp.x) * 0.1;
+          vp.y += (sleepY - vp.y) * 0.1;
+        }
+
+        el.style.left = `${vp.x}px`;
+        el.style.top = `${vp.y}px`;
+      }
+    }
+
+    // Drag and resize support
+    function enableDragAndResize(card, vp) {
+      const head = card.querySelector(".vp-head");
+      const resizer = card.querySelector(".resizer");
+
+      head.addEventListener("mousedown", (e) => {
+        if (e.target.tagName === "BUTTON" || e.target.tagName === "SELECT") return;
+        const startX = e.clientX - vp.x;
+        const startY = e.clientY - vp.y;
+        vp.sleepState = "AWAKE";
+        vp.ellipsePhase = 0;
+
+        function onMove(ev) {
+          vp.x = Math.max(0, Math.min(desktop.clientWidth - 120, ev.clientX - startX));
+          vp.y = Math.max(0, Math.min(desktop.clientHeight - 70, ev.clientY - startY));
+          card.style.left = `${vp.x}px`;
+          card.style.top = `${vp.y}px`;
+        }
+        function onUp() {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      resizer.addEventListener("mousedown", (e) => {
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startW = vp.w;
+        const startH = vp.h;
+
+        function onMove(ev) {
+          vp.w = Math.max(240, startW + (ev.clientX - startX));
+          vp.h = Math.max(160, startH + (ev.clientY - startY));
+          card.style.width = `${vp.w}px`;
+          card.style.height = `${vp.h}px`;
+          if (vp.id === "vp-optics") resizeOpticsCanvases(card);
+        }
+        function onUp() {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+    }
+
+    // Magic Wand & Lasso on Optics Viewport
+    let isLassoing = false;
+    let lassoPts = [];
+    let maskCanvasRef = null;
+    let maskCtxRef = null;
+
+    function setupOpticsCanvases(body) {
+      sceneCanvasRef = body.querySelector("#scene-canvas");
+      maskCanvasRef = body.querySelector("#mask-canvas");
+      sceneCtxRef = sceneCanvasRef.getContext("2d", { willReadFrequently: true });
+      maskCtxRef = maskCanvasRef.getContext("2d", { willReadFrequently: true });
+      resizeOpticsCanvases(body.closest(".vp-win"));
+
+      maskCanvasRef.onmousedown = (e) => {
+        e.stopPropagation();
+        const rect = maskCanvasRef.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * maskCanvasRef.width;
+        const y = ((e.clientY - rect.top) / rect.height) * maskCanvasRef.height;
+
+        if (activeTool === "wand") {
+          activeMask = floodWand(x, y, Number(tolSlider.value));
+          drawMaskOverlay(activeMask);
+          pushSurveyLog(`Magic Wand bound region -> vp-telemetry (tol=${tolSlider.value})`);
+        } else if (activeTool === "lasso") {
+          isLassoing = true;
+          lassoPts = [[x, y]];
+        }
+      };
+
+      maskCanvasRef.onmousemove = (e) => {
+        if (!isLassoing) return;
+        const rect = maskCanvasRef.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * maskCanvasRef.width;
+        const y = ((e.clientY - rect.top) / rect.height) * maskCanvasRef.height;
+        lassoPts.push([x, y]);
+        maskCtxRef.clearRect(0, 0, maskCanvasRef.width, maskCanvasRef.height);
+        maskCtxRef.beginPath();
+        lassoPts.forEach(([px, py], i) => (i === 0 ? maskCtxRef.moveTo(px, py) : maskCtxRef.lineTo(px, py)));
+        maskCtxRef.strokeStyle = "#38bdf8";
+        maskCtxRef.lineWidth = 2;
+        maskCtxRef.stroke();
+      };
+
+      window.addEventListener("mouseup", () => {
+        if (!isLassoing) return;
+        isLassoing = false;
+        if (lassoPts.length > 4) {
+          activeMask = rasterizePoly(lassoPts);
+          drawMaskOverlay(activeMask);
+          pushSurveyLog(`Lasso bound custom region (${lassoPts.length} pts) -> vp-telemetry`);
+        }
+        lassoPts = [];
+      });
+    }
+
+    function resizeOpticsCanvases(card) {
+      if (!sceneCanvasRef || !maskCanvasRef || !card) return;
+      const wrap = card.querySelector(".stage-wrap");
+      const w = Math.max(160, Math.floor(wrap.clientWidth));
+      const h = Math.max(110, Math.floor(wrap.clientHeight));
+      sceneCanvasRef.width = maskCanvasRef.width = w;
+      sceneCanvasRef.height = maskCanvasRef.height = h;
+      maskDims = { w, h };
+      activeMask = null;
+    }
+
+    function floodWand(sx, sy, tol) {
+      const { w, h } = maskDims;
+      const img = sceneCtxRef.getImageData(0, 0, w, h).data;
+      const mask = new Uint8Array(w * h);
+      const seen = new Uint8Array(w * h);
+      const x0 = Math.max(0, Math.min(w - 1, Math.floor(sx)));
+      const y0 = Math.max(0, Math.min(h - 1, Math.floor(sy)));
+      const idx0 = (y0 * w + x0) * 4;
+      const r0 = img[idx0], g0 = img[idx0 + 1], b0 = img[idx0 + 2];
+      const stack = [y0 * w + x0];
+      seen[y0 * w + x0] = 1;
+
+      while (stack.length) {
+        const p = stack.pop();
+        const px = p % w;
+        const py = (p - px) / w;
+        const i = p * 4;
+        const d = Math.hypot(img[i] - r0, img[i + 1] - g0, img[i + 2] - b0);
+        if (d <= tol) {
+          mask[p] = 1;
+          if (px > 0 && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+          if (px < w - 1 && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+          if (py > 0 && !seen[p - w]) { seen[p - w] = 1; stack.push(p - w); }
+          if (py < h - 1 && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
+        }
+      }
+      return mask;
+    }
+
+    function rasterizePoly(pts) {
+      const { w, h } = maskDims;
+      maskCtxRef.clearRect(0, 0, w, h);
+      maskCtxRef.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? maskCtxRef.moveTo(x, y) : maskCtxRef.lineTo(x, y)));
+      maskCtxRef.closePath();
+      maskCtxRef.fillStyle = "#fff";
+      maskCtxRef.fill();
+      const raw = maskCtxRef.getImageData(0, 0, w, h).data;
+      const mask = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) if (raw[i * 4 + 3] > 128) mask[i] = 1;
+      return mask;
+    }
+
+    function drawMaskOverlay(mask) {
+      if (!maskCtxRef || !mask) return;
+      const { w, h } = maskDims;
+      maskCtxRef.clearRect(0, 0, w, h);
+      const out = maskCtxRef.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        if (mask[i]) {
+          out.data[i * 4] = 56;
+          out.data[i * 4 + 1] = 189;
+          out.data[i * 4 + 2] = 248;
+          out.data[i * 4 + 3] = 80;
+        }
+      }
+      maskCtxRef.putImageData(out, 0, 0);
+    }
+
+    // Search across Internet, Network, and Local PC
+    document.getElementById("search-run-btn").onclick = runViewportSearch;
+    document.getElementById("pc-pick-btn").onclick = () => pcFileInput.click();
+    pcFileInput.onchange = () => {
+      const files = [...pcFileInput.files];
+      if (!files.length) return;
+      const items = files.map((f) => ({
+        title: `PC File: ${f.name}`,
+        meta: `${(f.size / 1024).toFixed(1)} KB | ${f.type || "local"}`,
+        url: URL.createObjectURL(f),
+      }));
+      renderSearchResults(items, "pc");
+    };
+
+    async function runViewportSearch() {
+      const scope = searchScopeEl.value;
+      const q = (searchQueryEl.value || "light gradient telemetry").trim();
+      const targetId = searchTargetEl.value;
+
+      if (scope === "network") {
+        const candidates = [
+          { title: `LAN HTTP Stream: ${q.includes("http") ? q : `http://localhost:8080/${encodeURIComponent(q)}`}`, meta: "Network Endpoint", url: q.startsWith("http") ? q : "http://localhost:8080" },
+          { title: `LAN WebSocket Bus: ws://localhost:8765`, meta: "Telemetry WS", url: "ws://localhost:8765" },
+          { title: `LAN Camera / RTSP Probe: rtsp://192.168.1.50:554/stream`, meta: "Local Video Node", url: "rtsp://192.168.1.50:554/stream" },
+        ];
+        renderSearchResults(candidates, scope, targetId);
+        return;
+      }
+
+      if (scope === "pc") {
+        renderSearchResults([
+          { title: `Localhost Dashboard (${q})`, meta: "PC Loopback", url: `http://localhost:3000/?q=${encodeURIComponent(q)}` },
+          { title: `Local Webcam / Media Device`, meta: "PC Hardware", url: "device://webcam0" },
+        ], scope, targetId);
+        return;
+      }
+
+      // Internet search via DuckDuckGo Instant Answer API with safe fallback
+      try {
+        const res = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1`);
+        const data = await res.json();
+        const items = [];
+        if (data.AbstractText) {
+          items.push({ title: data.Heading || q, meta: data.AbstractSource || "Internet Abstract", url: data.AbstractURL || "#" });
+        }
+        (data.RelatedTopics || []).slice(0, 5).forEach((t) => {
+          if (t.Text) items.push({ title: t.Text.slice(0, 80), meta: "Web Topic", url: t.FirstURL || "#" });
+        });
+        if (!items.length) throw new Error("Empty web topics");
+        renderSearchResults(items, scope, targetId);
+      } catch (_) {
+        renderSearchResults([
+          { title: `Web Query: "${q}" (Sensor & Telemetry Reference)`, meta: "Offline/Sandbox Fallback", url: `https://duckduckgo.com/?q=${encodeURIComponent(q)}` },
+          { title: `Open Data Stream Preset: ${q}`, meta: "Synthetic Feed", url: `stream://web/${encodeURIComponent(q)}` },
+        ], scope, targetId);
+      }
+    }
+
+    function renderSearchResults(items, scope, targetId = "vp-search") {
+      const searchVp = viewports.find((v) => v.id === "vp-search");
+      if (searchVp && searchVp.sleepState === "DORMANT") {
+        searchVp.sleepState = "AWAKE";
+        syncFocusClasses();
+      }
+      const listEl = document.getElementById("search-results-list");
+      if (!listEl) return;
+      listEl.innerHTML = "";
+      items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "result-item";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:600">${item.title}</div>
+            <div style="color:var(--muted);font-size:10px">[${scope.toUpperCase()}] ${item.meta}</div>
+          </div>
+          <button>Route</button>
+        `;
+        row.querySelector("button").onclick = () => {
+          const dest = viewports.find((v) => v.id === targetId) || searchVp;
+          dest.routedSource = item.title;
+          triggerCinematicTransition(dest, `search:${scope}`);
+          pushSurveyLog(`Routed [${scope}] "${item.title}" -> ${dest.id}`);
+        };
+        listEl.appendChild(row);
+      });
+    }
+
+    // Global controls
+    document.getElementById("tool-wand").onclick = () => {
+      activeTool = "wand";
+      document.getElementById("tool-wand").classList.add("active");
+      document.getElementById("tool-lasso").classList.remove("active");
+    };
+    document.getElementById("tool-lasso").onclick = () => {
+      activeTool = "lasso";
+      document.getElementById("tool-lasso").classList.add("active");
+      document.getElementById("tool-wand").classList.remove("active");
+    };
+    document.getElementById("tool-clear").onclick = () => {
+      activeMask = null;
+      if (maskCtxRef) maskCtxRef.clearRect(0, 0, maskDims.w, maskDims.h);
+      syncFocusClasses();
+    };
+    tolSlider.oninput = () => (tolVal.textContent = tolSlider.value);
+
+    driftToggleBtn.onclick = () => {
+      driftEnabled = !driftEnabled;
+      driftToggleBtn.textContent = `Drift/Sleep: ${driftEnabled ? "ON" : "OFF"}`;
+      driftToggleBtn.classList.toggle("active", driftEnabled);
+      syncFocusClasses();
+    };
+
+    wakeAllBtn.onclick = () => {
+      viewports.forEach((vp, i) => {
+        vp.sleepState = "AWAKE";
+        vp.ellipsePhase = 0;
+        vp.x = 24 + (i % 2) * 440;
+        vp.y = 24 + Math.floor(i / 2) * 280;
+      });
+      renderViewportCards();
+      pushSurveyLog("All viewports awakened and placed into AWAKE field.");
+    };
+
+    groupBySelect.onchange = applyGrouping;
+
+    fxSoundBtn.onclick = () => {
+      fxAudioEnabled = !fxAudioEnabled;
+      fxSoundBtn.textContent = `FX Audio: ${fxAudioEnabled ? "ON" : "OFF"}`;
+      fxSoundBtn.classList.toggle("active", fxAudioEnabled);
+    };
+
+    aiModeBtn.onclick = () => {
+      aiModeIdx = (aiModeIdx + 1) % AI_MODES.length;
+      aiModeBtn.textContent = `AI: ${AI_MODES[aiModeIdx]}`;
+    };
+    aiActivateBtn.onclick = () => {
+      aiEnabled = !aiEnabled;
+      aiActivateBtn.textContent = aiEnabled ? "AI ON" : "AI OFF";
+      aiActivateBtn.classList.toggle("active", aiEnabled);
+    };
+
+    // Main render & telemetry tick
+    function drawOptics(t) {
+      if (!sceneCtxRef || !maskDims.w) return;
+      const { w, h } = maskDims;
+      const l = Math.min(1, telemetry.sensors.zone_left / 900);
+      const r = Math.min(1, telemetry.sensors.zone_right / 900);
+      const g = sceneCtxRef.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, `rgb(${Math.floor(40 + 180 * l)}, ${Math.floor(110 + 130 * l)}, 255)`);
+      g.addColorStop(1, `rgb(255, ${Math.floor(70 + 150 * r)}, ${Math.floor(90 + 110 * r)})`);
+      sceneCtxRef.fillStyle = g;
+      sceneCtxRef.fillRect(0, 0, w, h);
+
+      for (let i = 0; i < 4; i++) {
+        const cx = w * (0.2 + i * 0.2) + Math.sin(t + i) * 18;
+        const cy = h * 0.5 + Math.cos(t * 0.8 + i) * 18;
+        sceneCtxRef.beginPath();
+        sceneCtxRef.arc(cx, cy, 18 + i * 5, 0, Math.PI * 2);
+        sceneCtxRef.fillStyle = "rgba(255,255,255,0.22)";
+        sceneCtxRef.fill();
+      }
+    }
+
+    function tick(ms) {
+      const t = ms / 1000;
+      const s = Math.sin(t * 0.5);
+      const left = Number((450 + 340 * s).toFixed(1));
+      const right = Number((220 + 200 * Math.cos(t * 0.35)).toFixed(1));
+      telemetry = {
+        sensors: { zone_left: left, zone_right: right },
+        metrics: {
+          avg_lux: Number(((left + right) / 2).toFixed(1)),
+          spatial_gradient: Number(Math.abs(left - right).toFixed(1)),
+          temporal_gradient_per_sec: Number((Math.cos(t) * 165).toFixed(1)),
+        },
+        route: {
+          theme: ((left + right) / 2) < 150 ? "low-light-night" : Math.abs(left - right) > 260 ? "high-contrast-gradient" : "daylight-balanced",
+          alert_spike: Math.abs(Math.cos(t) * 165) > 152,
+        },
+      };
+      document.body.classList.remove("daylight-balanced", "low-light-night", "high-contrast-gradient");
+      document.body.classList.add(telemetry.route.theme);
+
+      drawOptics(t);
+      stepDriftAndSleep();
+
+      if (aiEnabled && AI_MODES[aiModeIdx] === "AUTONOMOUS" && telemetry.route.alert_spike) {
+        const telemVp = viewports.find((v) => v.id === "vp-telemetry");
+        if (telemVp && focusedId !== "vp-telemetry") {
+          triggerCinematicTransition(telemVp, "ai_spike");
+        }
+      }
+
+      const telemPre = document.getElementById("telem-pre");
+      if (telemPre) {
+        const boundVp = viewports.find((v) => v.id === focusedId);
+        telemPre.textContent = JSON.stringify({
+          focusedViewport: focusedId,
+          routedSource: boundVp?.routedSource || "none",
+          maskActive: Boolean(activeMask),
+          telemetry,
+        }, null, 2);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    renderViewportCards();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
++-----------------------------------------------------------------------+
+|                       KENJOE_OS_NODE_AUTO_1.0                         |
++-----------------------------------------------------------------------+
+|                                                                       |
+|  [Config & Docs]                                                      |
+|    |-- config/modules.json  ----------------> (module settings)       |
+|    |-- README.md & BUILD_STATUS.md          (project docs & status)   |
+|    |-- reference/KenJoe_OS_Omega3_Core_2.0.1_CompactMotion.html       |
+|          (96.5 KB UI / motion / reference artifact)                   |
+|                                                                       |
+|  [Python Core Layer]                                                  |
+|    |-- kenjoe_node_auto/__init__.py                                   |
+|    |-- kenjoe_node_auto/__main__.py  ---> entry point (`-m`)          |
+|    |-- kenjoe_node_auto/core.py      ---> core node automation logic   |
+|    |-- requirements.txt              ---> Python dependencies           |
+|    |-- __pycache__/*.pyc             ---> Python 3.13 bytecode cache  |
+|                                                                       |
+|  [Verification]                                                       |
+|    |-- tests/test_core.py  -------------> tests against core.py       |
+|                                                                       |
+|  [Platform / Service Wrappers]                                        |
+|    |-- linux/kenjoe-node-auto.service.example                         |
+|    |     (systemd unit wrapper for Linux background execution)        |
+|    |-- android/app/src/main/java/com/kenjoe/nodeauto/               |
+|          NodeAutoService.kt + android/README.md                       |
+|            (Kotlin Android service component)                         |
++-----------------------------------------------------------------------+
