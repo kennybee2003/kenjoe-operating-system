@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Page</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      background-color: #0f172a;
+      color: #e2e8f0;
+      padding: 2rem;
+    }
+
+    main {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.75rem;
+      color: #ffffff;
+    }
+
+    p {
+      margin-bottom: 1rem;
+      color: #94a3b8;
+    }
+
+    button {
+      padding: 0.6rem 1.2rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 6px;
+      background-color: #38bdf8;
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #7dd3fc;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hello, World</h1>
+    <p>This is a clean starting point for your HTML page.</p>
+    <button id="actionBtn" type="button">Click Me</button>
+  </main>
+
+  <script>
+    const btn = document.getElementById("actionBtn");
+    btn.addEventListener("click", () => {
+      alert("Button clicked!");
+    });
+  </script>
+</body>
+</html>

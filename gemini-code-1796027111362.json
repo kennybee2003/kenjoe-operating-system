@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "status": "rejected",
+  "error_code": "FERVOR_ERR_LEDGER_DISALLOWED",
+  "request_id": "req-fervor-20261130-004",
+  "source_module": "FERVOR",
+  "target_boundary": "ULTRAPLAY_MEDIA",
+  "ledger_isolated": true,
+  "reason": "Monetary ledger fields are prohibited across ULTRAPLAY and Whacker 0.1 media and visualizer boundaries."
+}

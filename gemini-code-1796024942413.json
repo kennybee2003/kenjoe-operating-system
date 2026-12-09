@@ -1,0 +1,8 @@
+{
+  "handshake_version": 1,
+  "build_id": "KJOS-2026.11-REL",
+  "boot_seq": 142,
+  "challenge_b64": "9mX4pR7vL2kN8qW1zT5yB3hJ6cF0dS4aE7gM9nP2uV8=",
+  "credential_id": "est-joey-pk-01",
+  "signature_b64": "4a8c...d91f"
+}

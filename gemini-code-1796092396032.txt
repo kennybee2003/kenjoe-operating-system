@@ -1,0 +1,12 @@
+codescer/
+├── pyproject.toml
+├── queries/
+│   ├── python.scm
+│   ├── javascript.scm
+│   └── rust.scm
+└── src/
+    └── codescer/
+        ├── __init__.py
+        ├── cli.py
+        ├── extractor.py
+        └── languages.py

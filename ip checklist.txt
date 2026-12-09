@@ -1,0 +1,63 @@
+A practical intellectual property (IP) and copyright filing checklist for an operating system architecture—such as KenJoe OS—separates code and architecture documentation (copyright) from novel functional mechanisms (patents) and brand identifiers (trademarks). While copyright protects your expressive source code, diagrams, and written specifications automatically upon fixation, formal registration unlocks enforcement rights and statutory damages in federal court.   
+BlendedBoris
+Step 1: Audit Assets, Authorship, and Prior Contributions
+
+    Catalog OS Artifacts: Group kernel modules, bootloaders, build scripts, UI/media assets, and architectural design specs separately so each work matches the right filing category.
+
+    Document Authorship & Co-Authorship: Record Joe Solares Castaneda Jr. as author/creator, and clearly document any co-authors (such as Ken Bradford on joint collaborative works) or written IP assignments so ownership is unambiguous.
+
+    Exclude Non-Original or AI-Generated Material: Identify third-party libraries, open-source components, and any non-trivial AI-generated code or text; exclude them from your copyright claim and note applicable licenses.   
+    BlendedBoris
+
+    Preserve Timestamped Records: Freeze release snapshots, compute SHA-256 checksums and Merkle roots, and store dated design notes in an immutable audit log to support your timeline of creation.
+
+Step 2: Determine Publication Status & Deadlines
+
+    Separate Published vs. Unpublished Works: Track whether source code, builds, or design documents have been publicly distributed or remain unpublished.   
+    Rex Publishing
+
+    Track the 3-Month Copyright Rule: In the U.S., registering a work before infringement occurs—or within 3 months of first publication—preserves eligibility for statutory damages and attorney's fees; registration is also required before filing an infringement lawsuit over a U.S. work.   
+    BlendedBoris
+
+    Mind Patent Disclosure Timing: Filing a provisional patent application at the USPTO establishes an early filing date and gives you 12 months to file a nonprovisional application, while public disclosures start a 1-year grace period in the U.S. and can bar patent rights in many foreign jurisdictions.   
+    USPTO
+
+Step 3: Prepare U.S. Copyright Deposit & Application
+
+    Select the Right Application Type: Use the Electronic Copyright Office (eCO) portal (copyright.gov) to file a Standard Application for computer programs or architectural documentation, or evaluate group registration options where eligible (such as unpublished works or published 2D visual assets).   
+    BlendedBoris
+
+    Assemble Source Code & Spec Deposit: Prepare clean source code listings (typically first and last 25 pages for larger codebases, with trade-secret/proprietary lines redacted or requested under special deposit rules if applicable) and architectural documentation.
+
+    Verify Filing Fees: Check the current U.S. Copyright Office fee schedule before submitting, as online filing fees are scheduled to increase in late 2026 / January 2027.   
+    AdvoraHQ
+
+    Submit & Save Receipt: Pay the filing fee, upload the deposit, and record your eCO case number and submission date (which sets your effective registration date once complete).   
+    BlendedBoris
+
+Step 4: Evaluate Patent & Trademark Protection for Core Innovations
+
+    Assess Patentable Architecture: Identify novel technical mechanisms—such as unique boot handshakes, memory/scheduler structures, or verification workflows—and consult a registered patent attorney or agent to evaluate utility patentability via USPTO Patent Center.   
+    USPTO
+
+    Protect Names & Logos via Trademark: Consider trademark registration for distinctive operating system names, sub-project titles, and visual marks used in commerce to prevent confusingly similar branding.
+
+Step 5: Enforce & Maintain Your IP Portfolio
+
+    Pair Legal Filings with Technical Proofs: Keep your .kj_auth binary signatures, tiled LSB asset watermarks, and hash-chained canary audit logs organized alongside your registration certificates.
+
+    Record Transfers & Licenses: Record any written assignments, co-author agreements, or licensing grants cleanly so chain-of-title stays clear as the OS evolves.
+
+    Monitor & Issue Takedowns: When unauthorized copies appear, match build/asset watermarks and log evidence against your registered works to support DMCA takedown notices or formal legal action.
+
+IP Protection Summary Table
+IP Layer	What It Protects	Primary Filing Venue	Key Action / Timing Note
+Copyright (Code & Specs)	Expressive source code, documentation, UI/media assets	U.S. Copyright Office (eCO)	Register before infringement or within 3 months of publication for statutory damages.
+Patent (Utility)	Novel, non-obvious technical processes or system architectures	USPTO (Patent Center)	Provisional gives 12 months to file nonprovisional; avoid premature public disclosure.
+Trademark	OS name, product branding, and logos in commerce	USPTO (Trademark Center)	Protects brand identity and source designation against confusingly similar marks.
+Technical Forensics	Authorship proof, build hashes, and unauthorized-run logs	Internal build & audit pipeline	Supports rapid takedowns and evidentiary verification alongside legal filings.
+Want me to draft an IP asset inventory template tailored to KenJoe OS?
+Yes
+Related next steps for KenJoe OS governance and security:
+Review passkey registry rules for registered Esteemers
+Design the passkey verification handshake for KenJoe OS boot
