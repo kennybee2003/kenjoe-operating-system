@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Grid Inputter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    .cell {
+      width: 1rem;
+      height: 1.35rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .cur-ins { border-left: 2px solid #22d3ee; background: rgba(34, 211, 238, 0.14); }
+    .cur-ovr { outline: 2px solid #fbbf24; background: rgba(251, 191, 36, 0.25); }
+    .q-col { border-left: 1px solid rgba(52, 211, 153, 0.22); }
+    .q-row { border-top: 1px solid rgba(52, 211, 153, 0.22); }
+    .box-cur-ins { box-shadow: inset 2px 0 0 #22d3ee; border-color: #22d3ee !important; }
+    .box-cur-ovr { box-shadow: inset 0 0 0 2px #fbbf24; border-color: #fbbf24 !important; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-mono text-xs min-h-screen p-2 sm:p-4">
+  <div class="max-w-6xl mx-auto space-y-2.5">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-cyan-300">ASCII INPUTTER</span>
+        <span id="pos" class="text-slate-400">0,0</span>
+        <button id="btn-mode" type="button" class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 font-semibold">INS</button>
+        <span id="toast" class="text-emerald-300 truncate max-w-[200px] sm:max-w-xs"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btn-undo" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">Undo</button>
+        <button id="btn-flip-r" type="button" class="px-2 py-1 rounded bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-500/30">⇅ Row Flip</button>
+        <button id="btn-flip-c" type="button" class="px-2 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/30">⇄ Col Flip</button>
+        <label class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/80 cursor-pointer" title="Mirror directional glyphs on column flip">
+          <input id="chk-mirror" type="checkbox" checked class="accent-cyan-400" />
+          <span>Mirror</span>
+        </label>
+        <button id="btn-spider" type="button" class="px-2 py-1 rounded bg-fuchsia-900/40 hover:bg-fuchsia-800/50 text-fuchsia-200 border border-fuchsia-500/40">🕷 Spider</button>
+        <button id="btn-clear" type="button" class="px-2 py-1 rounded bg-rose-950/60 hover:bg-rose-900/60 text-rose-200 border border-rose-500/30">Clear</button>
+        <button id="btn-copy" type="button" class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40">Copy</button>
+      </div>
+    </div>
+
+    <!-- Cycler & Quantizer Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btn-cycle" type="button" class="px-2.5 py-1 rounded bg-fuchsia-500/25 hover:bg-fuchsia-500/35 text-fuchsia-200 border border-fuchsia-400/50 font-bold">▶ Cycle</button>
+        <button id="btn-burst" type="button" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-bold">⚡ Burst</button>
+        <select id="sel-cmode" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-slate-200">
+          <option value="glyph">Glyph</option>
+          <option value="spider">🕷 Spider</option>
+          <option value="random">🎲 Random</option>
+          <option value="canvas">Canvas</option>
+        </select>
+        <input id="seq-input" data-box="seq" type="text" value="#@*+-/|<>~^" class="w-32 sm:w-40 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-200 focus:outline-none focus:border-fuchsia-400" title="Editable sequence & input box cycler target" />
+        <label class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/80 cursor-pointer" title="Cycle characters inside the input box">
+          <input id="chk-box" type="checkbox" checked class="accent-fuchsia-400" />
+          <span>InBox</span>
+        </label>
+        <select id="sel-boxop" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-amber-200">
+          <option value="rotL">Rot &lt;&lt;</option>
+          <option value="rotR">Rot &gt;&gt;</option>
+          <option value="rev">Reverse</option>
+          <option value="flip">Mirror</option>
+          <option value="rand">Shuffle</option>
+        </select>
+        <label class="flex items-center gap-1 text-slate-400">
+          <span>ms</span>
+          <input id="rng-ms" type="range" min="15" max="300" step="5" value="75" class="w-16 accent-fuchsia-400 cursor-pointer" />
+          <span id="lbl-ms" class="text-fuchsia-300 w-7 text-right">75</span>
+        </label>
+      </div>
+
+      <!-- Quantizer & Size -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-slate-400">Quant:</span>
+        <div id="q-steps" class="flex gap-1">
+          <button type="button" data-q="1" class="q-btn px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 font-bold">1</button>
+          <button type="button" data-q="2" class="q-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">2</button>
+          <button type="button" data-q="4" class="q-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">4</button>
+          <button type="button" data-q="8" class="q-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">8</button>
+        </div>
+        <select id="sel-size" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-slate-200">
+          <option value="44x16">44×16</option>
+          <option value="60x20" selected>60×20</option>
+          <option value="80x24">80×24</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div id="viewport" tabindex="0" class="w-full overflow-auto rounded-xl bg-black border border-slate-800 p-3 focus:outline-none focus:border-cyan-500/60">
+      <div id="grid" class="inline-block leading-none"></div>
+    </div>
+
+    <!-- Compact Nav & Brush Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2">
+      <div class="flex items-center gap-1">
+        <button type="button" data-k="ArrowLeft" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">←</button>
+        <button type="button" data-k="ArrowUp" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↑</button>
+        <button type="button" data-k="ArrowDown" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">↓</button>
+        <button type="button" data-k="ArrowRight" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">→</button>
+        <button type="button" data-k="Home" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">Home</button>
+        <button type="button" data-k="End" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">End</button>
+        <button type="button" data-k="Backspace" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200">Bksp</button>
+        <button type="button" data-k="Delete" class="k-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-rose-200">Del</button>
+      </div>
+      <div id="palette" class="flex flex-wrap gap-1"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const MIRROR = { '/': '\\', '\\': '/', '<': '>', '>': '<', '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', p: 'q', q: 'p', b: 'd', d: 'b' };
+      const PALETTE = ['#', '@', '*', '+', '-', '=', '|', '/', '\\', '<', '>', '~', '^', '░', '▒', '▓', '█', ' '];
+      const SPIDER = [
+        ['  \\ o o /  ', '   \\(_)/   ', '  / /|\\ \\  ', ' / / | \\ \\ '],
+        ['   \\o o/   ', '  --(_)--  ', ' / / | \\ \\ ', '/ /  |  \\ \\'],
+        ['  / o o \\  ', ' /  (_)  \\ ', '  \\ \\|/ /  ', '   \\   /   ']
+      ];
+
+      const state = {
+        cols: 60,
+        rows: 20,
+        grid: [],
+        r: 0,
+        c: 0,
+        mode: 'INS', // 'INS' | 'OVR'
+        quant: 1,
+        mirror: true,
+        brush: '#',
+        undo: [],
+        cycle: { running: false, burst: false, ms: 75, tick: 0, dir: 1, timer: null }
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const makeGrid = (rows, cols) => Array.from({ length: rows }, () => Array(cols).fill(' '));
+      const cloneGrid = (g) => g.map((row) => row.slice());
+
+      let toastTimer;
+      const notify = (msg) => {
+        $('toast').textContent = msg;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 1800);
+      };
+
+      const saveUndo = () => {
+        state.undo.push({ g: cloneGrid(state.grid), r: state.r, c: state.c, rows: state.rows, cols: state.cols });
+        if (state.undo.length > 40) state.undo.shift();
+      };
+
+      const syncBoxCursors = () => {
+        const active = document.activeElement;
+        const curCls = state.mode === 'INS' ? 'box-cur-ins' : 'box-cur-ovr';
+        [$('seq-input'), $('sel-cmode')].forEach((el) => {
+          el.classList.remove('box-cur-ins', 'box-cur-ovr');
+          if (el === active) el.classList.add(curCls);
+        });
+      };
+
+      const doUndo = () => {
+        const snap = state.undo.pop();
+        if (!snap) return notify('Nothing to undo');
+        state.grid = snap.g;
+        state.rows = snap.rows;
+        state.cols = snap.cols;
+        state.r = Math.min(snap.r, state.rows - 1);
+        state.c = Math.min(snap.c, state.cols - 1);
+        $('sel-size').value = `${state.cols}x${state.rows}`;
+        render();
+        notify('Undone');
+      };
+
+      const clampCursor = () => {
+        state.r = Math.max(0, Math.min(state.rows - 1, state.r));
+        state.c = Math.max(0, Math.min(state.cols - 1, state.c));
+      };
+
+      const move = (dr, dc) => {
+        state.r += dr * state.quant;
+        state.c += dc * state.quant;
+        clampCursor();
+        render();
+      };
+
+      const typeChar = (ch) => {
+        saveUndo();
+        if (state.mode === 'INS') {
+          state.grid[state.r].splice(state.c, 0, ch);
+          state.grid[state.r].length = state.cols;
+          if (state.c < state.cols - 1) state.c++;
+        } else {
+          state.grid[state.r][state.c] = ch;
+          if (state.c < state.cols - 1) state.c++;
+          else if (state.r < state.rows - 1) { state.c = 0; state.r++; }
+        }
+        render();
+      };
+
+      const backspace = () => {
+        saveUndo();
+        if (state.mode === 'INS') {
+          if (state.c > 0) {
+            state.grid[state.r].splice(state.c - 1, 1);
+            state.grid[state.r].push(' ');
+            state.c--;
+          } else if (state.r > 0) { state.r--; state.c = state.cols - 1; }
+        } else {
+          if (state.c > 0) state.c--;
+          state.grid[state.r][state.c] = ' ';
+        }
+        render();
+      };
+
+      const delChar = () => {
+        saveUndo();
+        if (state.mode === 'INS') {
+          state.grid[state.r].splice(state.c, 1);
+          state.grid[state.r].push(' ');
+        } else {
+          state.grid[state.r][state.c] = ' ';
+        }
+        render();
+      };
+
+      const flipRows = () => {
+        saveUndo();
+        state.grid.reverse();
+        state.r = state.rows - 1 - state.r;
+        clampCursor();
+        render();
+        notify('Row flip');
+      };
+
+      const flipCols = () => {
+        saveUndo();
+        state.grid = state.grid.map((row) => {
+          const rev = row.slice().reverse();
+          return state.mirror ? rev.map((ch) => MIRROR[ch] || ch) : rev;
+        });
+        state.c = state.cols - 1 - state.c;
+        clampCursor();
+        render();
+        notify('Col flip');
+      };
+
+      const stampLines = (lines, r0 = state.r, c0 = state.c) => {
+        lines.forEach((line, dr) => {
+          const rr = r0 + dr;
+          if (rr < 0 || rr >= state.rows) return;
+          for (let dc = 0; dc < line.length; dc++) {
+            const cc = c0 + dc;
+            if (cc >= 0 && cc < state.cols) state.grid[rr][cc] = line[dc];
+          }
+        });
+      };
+
+      const cycleInputBox = () => {
+        if (!$('chk-box').checked) return;
+        const arr = Array.from($('seq-input').value);
+        if (arr.length < 2) return;
+        const op = $('sel-boxop').value;
+        let next = arr.slice();
+        if (op === 'rotL') next = [...arr.slice(1), arr[0]];
+        else if (op === 'rotR') next = [arr[arr.length - 1], ...arr.slice(0, -1)];
+        else if (op === 'rev') next = arr.slice().reverse();
+        else if (op === 'flip') next = arr.map((ch) => MIRROR[ch] || ch);
+        else if (op === 'rand') {
+          for (let i = next.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [next[i], next[j]] = [next[j], next[i]];
+          }
+        }
+        const el = $('seq-input');
+        const active = document.activeElement === el;
+        const s = el.selectionStart, e = el.selectionEnd;
+        el.value = next.join('');
+        if (active && typeof s === 'number') el.setSelectionRange(s, e);
+      };
+
+      const getSeq = () => {
+        const chars = Array.from($('seq-input').value);
+        return chars.length ? chars : ['#', '*', '+'];
+      };
+
+      const stepCycle = () => {
+        const seq = getSeq();
+        const idx = ((state.cycle.tick % seq.length) + seq.length) % seq.length;
+        const cmode = $('sel-cmode').value;
+
+        cycleInputBox();
+
+        if (cmode === 'glyph') {
+          const ch = seq[idx];
+          state.brush = ch;
+          for (let dr = 0; dr < state.quant; dr++) {
+            for (let dc = 0; dc < state.quant; dc++) {
+              const rr = state.r + dr, cc = state.c + dc;
+              if (rr < state.rows && cc < state.cols) state.grid[rr][cc] = ch;
+            }
+          }
+        } else if (cmode === 'spider') {
+          stampLines(SPIDER[idx % SPIDER.length], state.r, state.c);
+          if (state.quant > 1) {
+            state.c = (state.c + state.quant * state.cycle.dir + state.cols) % state.cols;
+          }
+        } else if (cmode === 'random') {
+          const ops = ['rotL', 'rotR', 'rev', 'flip', 'rand'];
+          $('sel-boxop').value = ops[Math.floor(Math.random() * ops.length)];
+          const ch = seq[Math.floor(Math.random() * seq.length)];
+          state.brush = ch;
+          for (let dr = 0; dr < state.quant; dr++) {
+            for (let dc = 0; dc < state.quant; dc++) {
+              const rr = state.r + dr, cc = state.c + dc;
+              if (rr < state.rows && cc < state.cols) state.grid[rr][cc] = ch;
+            }
+          }
+          if (state.quant > 1) {
+            state.r = Math.min(state.rows - 1, Math.floor(Math.random() * Math.ceil(state.rows / state.quant)) * state.quant);
+            state.c = Math.min(state.cols - 1, Math.floor(Math.random() * Math.ceil(state.cols / state.quant)) * state.quant);
+          }
+        } else if (cmode === 'canvas') {
+          for (let r = 0; r < state.rows; r++) {
+            for (let c = 0; c < state.cols; c++) {
+              const i = seq.indexOf(state.grid[r][c]);
+              if (i !== -1) state.grid[r][c] = seq[(i + 1) % seq.length];
+            }
+          }
+        }
+
+        state.cycle.tick += state.cycle.dir;
+        if (state.cycle.tick >= seq.length - 1) state.cycle.dir = -1;
+        else if (state.cycle.tick <= 0) state.cycle.dir = 1;
+        render();
+      };
+
+      const startCycle = (burst = false) => {
+        if (state.cycle.running && state.cycle.burst === burst) return stopCycle();
+        saveUndo();
+        state.cycle.running = true;
+        state.cycle.burst = burst;
+        clearInterval(state.cycle.timer);
+        const ms = burst ? 20 : state.cycle.ms;
+        $('lbl-ms').textContent = ms;
+        state.cycle.timer = setInterval(stepCycle, ms);
+        $('btn-cycle').textContent = burst ? '⏸ Cycling' : '⏸ Pause';
+      };
+
+      const stopCycle = () => {
+        state.cycle.running = false;
+        state.cycle.burst = false;
+        clearInterval(state.cycle.timer);
+        $('lbl-ms').textContent = state.cycle.ms;
+        $('btn-cycle').textContent = '▶ Cycle';
+      };
+
+      const handleKey = (k) => {
+        if (k === 'ArrowUp') return move(-1, 0);
+        if (k === 'ArrowDown') return move(1, 0);
+        if (k === 'ArrowLeft') return move(0, -1);
+        if (k === 'ArrowRight') return move(0, 1);
+        if (k === 'Home') { state.c = 0; return render(); }
+        if (k === 'End') { state.c = state.cols - 1; return render(); }
+        if (k === 'Backspace') return backspace();
+        if (k === 'Delete') return delChar();
+        if (k === 'Insert') {
+          state.mode = state.mode === 'INS' ? 'OVR' : 'INS';
+          $('btn-mode').textContent = state.mode;
+          return render();
+        }
+      };
+
+      const renderPalette = () => {
+        $('palette').innerHTML = '';
+        PALETTE.forEach((ch) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = ch === ' ' ? '␣' : ch;
+          b.className = `w-6 h-6 rounded border text-center ${
+            state.brush === ch ? 'bg-amber-500/30 border-amber-400 text-amber-200 font-bold' : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+          }`;
+          b.onclick = () => { state.brush = ch; renderPalette(); $('viewport').focus(); };
+          $('palette').appendChild(b);
+        });
+      };
+
+      const render = () => {
+        $('pos').textContent = `${state.c},${state.r}`;
+        const frag = document.createDocumentFragment();
+        const q = state.quant;
+        for (let r = 0; r < state.rows; r++) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'flex whitespace-nowrap';
+          for (let c = 0; c < state.cols; c++) {
+            const sp = document.createElement('span');
+            const ch = state.grid[r][c];
+            const isCur = r === state.r && c === state.c;
+            sp.className = `cell ${isCur ? (state.mode === 'INS' ? 'cur-ins text-white font-bold' : 'cur-ovr text-white font-bold') : (ch === ' ' ? 'text-slate-700/40' : 'text-slate-100')} ${q > 1 && c > 0 && c % q === 0 ? 'q-col' : ''} ${q > 1 && r > 0 && r % q === 0 ? 'q-row' : ''}`;
+            sp.textContent = ch === ' ' ? '\u00A0' : ch;
+            sp.onclick = () => { state.r = r; state.c = c; render(); $('viewport').focus(); };
+            rowEl.appendChild(sp);
+          }
+          frag.appendChild(rowEl);
+        }
+        $('grid').innerHTML = '';
+        $('grid').appendChild(frag);
+        syncBoxCursors();
+      };
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+          if (e.key === 'Insert') {
+            e.preventDefault();
+            state.mode = state.mode === 'INS' ? 'OVR' : 'INS';
+            $('btn-mode').textContent = state.mode;
+            render();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            $('viewport').focus();
+            render();
+          } else if (document.activeElement === $('seq-input') && state.mode === 'OVR' && e.key.length === 1 && e.key >= ' ' && e.key <= '~' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const el = $('seq-input');
+            const start = el.selectionStart ?? 0;
+            const end = el.selectionEnd ?? start;
+            if (start === end && start < el.value.length) {
+              e.preventDefault();
+              el.value = el.value.slice(0, start) + e.key + el.value.slice(start + 1);
+              el.setSelectionRange(start + 1, start + 1);
+            }
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return doUndo(); }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Backspace', 'Delete', 'Insert'].includes(e.key)) {
+          e.preventDefault();
+          handleKey(e.key);
+        } else if (e.key.length === 1 && e.key >= ' ' && e.key <= '~') {
+          e.preventDefault();
+          typeChar(e.key);
+        }
+      });
+
+      [$('seq-input'), $('sel-cmode')].forEach((el) => {
+        el.addEventListener('focus', syncBoxCursors);
+        el.addEventListener('blur', syncBoxCursors);
+      });
+
+      document.querySelectorAll('.k-btn').forEach((b) => (b.onclick = () => { handleKey(b.dataset.k); $('viewport').focus(); }));
+      $('btn-mode').onclick = () => { state.mode = state.mode === 'INS' ? 'OVR' : 'INS'; $('btn-mode').textContent = state.mode; render(); };
+      $('btn-undo').onclick = doUndo;
+      $('btn-flip-r').onclick = flipRows;
+      $('btn-flip-c').onclick = flipCols;
+      $('chk-mirror').onchange = (e) => { state.mirror = e.target.checked; };
+      $('btn-spider').onclick = () => { saveUndo(); stampLines(SPIDER[state.cycle.tick % SPIDER.length]); render(); notify('Stamped spider'); };
+      $('btn-clear').onclick = () => { saveUndo(); state.grid = makeGrid(state.rows, state.cols); state.r = 0; state.c = 0; render(); };
+      $('btn-copy').onclick = () => {
+        const ta = document.createElement('textarea');
+        ta.value = state.grid.map((r) => r.join('')).join('\n');
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        notify('Copied');
+      };
+      $('btn-cycle').onclick = () => startCycle(false);
+      $('btn-burst').onclick = () => startCycle(true);
+      $('rng-ms').oninput = (e) => {
+        state.cycle.ms = +e.target.value;
+        $('lbl-ms').textContent = state.cycle.ms;
+        if (state.cycle.running && !state.cycle.burst) startCycle(false);
+      };
+      document.querySelectorAll('.q-btn').forEach((b) => {
+        b.onclick = () => {
+          state.quant = +b.dataset.q;
+          document.querySelectorAll('.q-btn').forEach((x) => {
+            const on = +x.dataset.q === state.quant;
+            x.className = `q-btn px-2 py-0.5 rounded border ${on ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50 font-bold' : 'bg-slate-800 text-slate-300 border-slate-700'}`;
+          });
+          render();
+        };
+      });
+      $('sel-size').onchange = (e) => {
+        saveUndo();
+        const [c, r] = e.target.value.split('x').map(Number);
+        const next = makeGrid(r, c);
+        for (let rr = 0; rr < Math.min(r, state.rows); rr++) {
+          for (let cc = 0; cc < Math.min(c, state.cols); cc++) next[rr][cc] = state.grid[rr][cc];
+        }
+        state.cols = c; state.rows = r; state.grid = next; clampCursor(); render();
+      };
+
+      state.grid = makeGrid(state.rows, state.cols);
+      stampLines(['  /\\   INS/OVR Cursor   ⇅ Row / ⇄ Col Flip', ' <  >  Quant: 1/2/4/8   ▶ Cycle / ⚡ Burst', '  \\/   🕷 Spider + 🎲 Random + InBox'], 2, 4);
+      renderPalette();
+      render();
+    })();
+  </script>
+</body>
+</html>

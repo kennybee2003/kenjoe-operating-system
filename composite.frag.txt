@@ -1,0 +1,19 @@
+precision highp float;
+
+varying vec2 vUv;
+uniform sampler2D uSceneTex;
+uniform sampler2D uBloomTex;
+uniform float uBloomStrength;
+uniform float uPresetFlash;
+uniform vec3 uFlashTint;
+
+void main() {
+  vec3 sceneCol = texture2D(uSceneTex, vUv).rgb;
+  vec3 bloomCol = texture2D(uBloomTex, vUv).rgb;
+
+  // Subtle preset-change highlight pulse
+  vec3 flashPulse = uFlashTint * (uPresetFlash * 0.18);
+  vec3 finalCol = sceneCol + (bloomCol * uBloomStrength) + flashPulse;
+
+  gl_FragColor = vec4(finalCol, 1.0);
+}

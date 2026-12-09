@@ -1,0 +1,8 @@
+{
+  "token_id": "CT-BOOT-02",
+  "embedded_build_id": "KJOS-2026.11-REL",
+  "detected_at_utc": "2026-11-30T08:15:22Z",
+  "source_ip": "203.0.113.42",
+  "asn_org": "Example Cloud Hosting LLC",
+  "boot_mode": "UEFI_UNVERIFIED_PASSKEY"
+}
